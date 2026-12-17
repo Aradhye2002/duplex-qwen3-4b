@@ -19,8 +19,8 @@ Examples:
 `--record` takes an id from the training frames (https://huggingface.co/datasets/aradhye/duplex-frames);
 in selfplay the assistant-role record and its user-role counterpart (id ending in `_u`) give the two prompts.
 
-Needs torch, transformers (4.51 or later), peft and huggingface_hub. The weights take about 10 GB of GPU
-memory: the base model in bfloat16, the adapters and the user table in float32.
+Needs torch, transformers (4.51 or later, below 5.40), peft and huggingface_hub. The weights take about
+10 GB of GPU memory: the base model in bfloat16, the adapters and the user table in float32.
 """
 
 from __future__ import annotations

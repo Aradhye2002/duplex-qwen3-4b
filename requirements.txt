@@ -1,4 +1,4 @@
 torch
-transformers>=4.51
+transformers>=4.51,<5.40
 peft
 huggingface_hub
