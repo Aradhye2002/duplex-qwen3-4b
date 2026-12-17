@@ -1,0 +1,30 @@
+\section{Limitations}
+\label{sec:limitations}
+
+\paragraph{Synthetic data} Every training conversation was written by an LLM and timed with TTS speech. The timing
+distributions come from real telephone calls, but the language is scripted. Real speakers mumble, restart in the
+middle of a word and talk over each other in ways a writer rarely scripts. The voices used for timing are clones
+of read speech.
+
+\paragraph{Synthetic evaluation} All results use held-out prompts from the same pipeline, or self-play between two
+copies of the same model. The user copy shares the assistant's training, so self-play can hide errors that a person
+would expose. There is no human evaluation, and no standard full-duplex benchmark has been run, because such
+benchmarks take speech in and out.
+
+\paragraph{Knowledge and instruction following} We have not benchmarked the released checkpoint's knowledge or its
+instruction following outside the turn-taking cases. The frozen vocabulary head is meant to preserve them, but the
+adapters change the hidden states it reads. The facts in the training conversations were checked only by an LLM
+judge.
+
+\paragraph{Words, not sounds} The other speaker's words arrive only when each word ends, plus a short delay. The
+model therefore cannot react to the first syllable of an interruption. It also hears no prosody, laughter or
+breathing, so it cannot tell a rising ``okay?'' from a falling one.
+
+\paragraph{Behaviour} The failure modes of \S\ref{sec:failures} remain: conversations that do not end at the goodbye,
+repetition loops, rules applied beyond their scope, and garbled words when the two sides overlap. The model also
+backs off more often than its data does (14\% of overlaps against 1--3\%).
+
+\paragraph{Scope} The model is English only, at one model size, from one training run with one seed. Training
+sequences are at most four minutes long; longer conversations are untested. The assistant's own timing, a
+200--600\,ms reply and a 4--6\,s wait after an unfinished sentence, reflects design choices for an assistant rather
+than measurements of people.

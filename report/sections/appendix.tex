@@ -1,0 +1,175 @@
+\section{Prompts}
+\label{app:prompts}
+
+\paragraph{Opener lines} When one side clearly opens the conversation, its system prompt ends, with probability
+0.85, with one of three phrasings that say who speaks first (\cref{tab:openers}). Recordings that start
+mid-conversation, start collisions, and conversations where both sides start within 0.5\,s of each other never get
+a line, because nobody was told who opens.
+
+\begin{table}[H]
+\centering
+\caption{\textbf{Opener lines in the training frames}, by the role on the output channel and by who opened the
+conversation.}
+\label{tab:openers}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}llLr@{}}
+\toprule
+Role & Who opens & Line & Records\\
+\midrule
+\multirow{7}{*}{Assistant} & \multirow{3}{*}{assistant} & ``Speak first.'' & 276\\
+ & & ``Open the conversation yourself; don't wait for the user to speak.'' & 291\\
+ & & ``You speak first: open the conversation as soon as it starts.'' & 255\\
+\cmidrule(l){2-4}
+ & \multirow{3}{*}{user} & ``Don't speak first.'' & 854\\
+ & & ``Let the user open the conversation; say nothing until they speak.'' & 915\\
+ & & ``Wait for the user to speak first.'' & 944\\
+\cmidrule(l){2-4}
+ & -- & no line & 1,689\\
+\midrule
+\multirow{7}{*}{User} & \multirow{3}{*}{user} & ``You speak first.'' & 884\\
+ & & ``Open the conversation yourself.'' & 942\\
+ & & ``Start the conversation; don't wait for the assistant.'' & 918\\
+\cmidrule(l){2-4}
+ & \multirow{3}{*}{assistant} & ``Don't speak first.'' & 289\\
+ & & ``Let the assistant speak first.'' & 265\\
+ & & ``Wait for the assistant to open the conversation.'' & 264\\
+\cmidrule(l){2-4}
+ & -- & no line & 1,670\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{User-role prompt} In the user role, the system prompt is built from the conversation's brief. It
+describes the persona, the topic and what happens, and it quotes the assistant's prompt for context. The prompt
+below is the user-role prompt of the conversation in which the user ends a turn with a tag question (case \casecode{TX-07}).
+
+\begin{tcolorbox}[enhanced,colback=padgray!50,colframe=rule,boxrule=0.5pt,arc=2pt,left=8pt,right=8pt,top=5pt,bottom=5pt,
+  fontupper=\ttfamily\scriptsize\raggedright]
+You are a person talking out loud to a voice assistant. You are not the assistant: speak only as yourself, the way
+people talk, not the way an assistant does.\\
+You: language learner, cheerful, curt way of talking, average pace, some fillers, rambling turns, none, interrupts
+sometimes.\\
+Topic: numbers, units and mental arithmetic.\\
+What happens: User turn ends in a tag (`right?', `you know?', `isn't it?').\\
+The assistant was given these instructions (you were not; they only tell you who it is and what it knows about
+you):\\
+\textless{}\textless{}\textless{}\\
+Name: Mireille. Location: Lyon, France. Preferences: learning English, likes quick answers with the numbers spelled
+out. Personal: runs about eight kilometres most mornings and bakes cakes at weekends. You are a friendly voice
+assistant.\\
+\textgreater{}\textgreater{}\textgreater{}\\[4pt]
+You speak first.
+\end{tcolorbox}
+
+The assistant-role prompt of the same conversation is the quoted block followed by the line ``Don't speak first.''.
+
+\clearpage
+\section{Case families}
+\label{app:families}
+
+\Cref{tab:families} lists the 25 families of the registry with one case from each. A case has two lines: what
+happens, and what the assistant does. The second line is the behaviour the data teaches.
+
+\begin{table}[H]
+\centering
+\caption{\textbf{The case registry.} Cases per family, conversations whose primary case is in the family, and one
+example case with the behaviour it teaches.}
+\label{tab:families}
+\scriptsize
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{3.3cm}rrL@{}}
+\toprule
+& Family & Cases & Conv. & Example case \textcolor{muted}{$\to$ what the assistant does}\\
+\midrule
+\multicolumn{5}{@{}l}{\textcolor{sA}{\textbf{Floor dynamics}}}\\
+TX & Turn exchange & 15 & 325 & User turn ends in a tag (`right?', `you know?') \textcolor{muted}{$\to$ treats the tag as the end of the turn and replies.}\\
+HU & User holds the floor & 16 & 261 & User pauses mid-clause, plainly unfinished (`a flight to \dots{} Denver') \textcolor{muted}{$\to$ stays silent through the pause.}\\
+HA & Assistant holds the floor & 11 & 132 & Pause for effect (a punchline, a quiz reveal) \textcolor{muted}{$\to$ holds the pause and delivers the rest.}\\
+BC & Backchannels & 14 & 192 & Continuers (`mm-hmm', `right') over a long explanation \textcolor{muted}{$\to$ keeps speaking; does not answer the token.}\\
+UI & User interrupts, assistant yields & 18 & 397 & User corrects a wrong detail the moment it is said \textcolor{muted}{$\to$ stops, takes the correction, answers again.}\\
+OV & Overlap, no floor change & 11 & 165 & User starts to interrupt and gives up after a word or two \textcolor{muted}{$\to$ keeps speaking.}\\
+AI & Assistant entries, aborted starts & 9 & 89 & Assistant starts, but the user was not done \textcolor{muted}{$\to$ aborts after a word or two and waits.}\\
+SL & Silence and re-engagement & 13 & 147 & User says `hmm, let me think', then a long silence \textcolor{muted}{$\to$ stays silent.}\\
+MP & Other people, addressee & 17 & 167 & User turns aside to a companion, then comes back \textcolor{muted}{$\to$ silent during the aside.}\\
+RP & Disfluency and repair & 13 & 75 & User corrects themselves (`to Boston, sorry, Austin') \textcolor{muted}{$\to$ waits and uses the corrected value.}\\
+\midrule
+\multicolumn{5}{@{}l}{\textcolor{sB!85!black}{\textbf{Instruction following}}}\\
+CW & Cue words & 18 & 206 & `Don't answer until I say go'; the user keeps talking, then says `go' \textcolor{muted}{$\to$ silent until the cue, then starts promptly.}\\
+EH & Echo and shadowing & 15 & 54 & `Repeat after me', phrase by phrase \textcolor{muted}{$\to$ repeats each phrase exactly after it ends.}\\
+AL & Alternation & 22 & 127 & Counting alternately (user `one', assistant `two') \textcolor{muted}{$\to$ says only the next number, promptly.}\\
+TM & Clock-driven speech & 20 & 105 & `Count to ten, one number per second' \textcolor{muted}{$\to$ evenly spaced numbers, onset to onset.}\\
+LM & Listening modes & 12 & 153 & `Just listen until I say I'm finished' \textcolor{muted}{$\to$ no speech and no backchannels until the closing phrase.}\\
+TP & Changes to timing & 13 & 103 & `Give me more time, I pause a lot' \textcolor{muted}{$\to$ waits longer for the rest of the conversation.}\\
+RF & Form of the reply & 12 & 48 & One-word answers only \textcolor{muted}{$\to$ every reply is one word.}\\
+CR & Conditional triggers & 15 & 141 & `Say ding whenever I mention a colour' \textcolor{muted}{$\to$ a short interjection right after each match, mid-speech.}\\
+RL & Life of a rule & 14 & 76 & A rule set at the start is needed many exchanges later \textcolor{muted}{$\to$ still follows it.}\\
+SP & System prompt & 21 & 186 & The answer is in the system prompt (a calendar entry, a menu) \textcolor{muted}{$\to$ answers from the supplied information.}\\
+\midrule
+\multicolumn{5}{@{}l}{\textcolor{sC!80!black}{\textbf{Ordinary conversation}}}\\
+FQ & Factual questions & 30 & 636 & One factual question with a short answer \textcolor{muted}{$\to$ answers in a word or a short sentence.}\\
+LC & Long conversations & 20 & 215 & Fixing something by talk alone; the user goes and does each step \textcolor{muted}{$\to$ one instruction at a time; silent while the user is busy.}\\
+\midrule
+\multicolumn{5}{@{}l}{\textcolor{sD!80!black}{\textbf{Whole conversation}}}\\
+TK & Task structures & 20 & 121 & Collecting the details of a request the user will make elsewhere \textcolor{muted}{$\to$ one thing at a time; never claims to have booked it.}\\
+AF & Mood and manner & 10 & 37 & Confused user (`wait, what?') \textcolor{muted}{$\to$ rephrases more simply.}\\
+EG & Edge cases & 18 & 79 & A single exchange and nothing more \textcolor{muted}{$\to$ one reply, then silent.}\\
+\midrule
+& \textbf{Total} & \textbf{397} & \textbf{4,237} & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Record format}
+\label{app:format}
+
+\begin{table}[H]
+\centering
+\caption{\textbf{Fields of a timeline record} (\texttt{duplex-conversations}). Collisions add a \code{synthetic} object.}
+\label{tab:timeline-format}
+\scriptsize
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily\raggedright\arraybackslash}p{3.6cm}L@{}}
+\toprule
+\normalfont Field & Contents\\
+\midrule
+id, script, realisation & conversation id; the script it realises, and which timing draw\\
+seconds & length of the conversation\\
+case, family, secondary & primary case (\code{id}, \code{case}, \code{does}), its family, and secondary cases\\
+twists & twists drawn for the conversation\\
+brief & persona, domain, conversation shape, system-prompt form, assistant manner, seed\\
+voices & LibriSpeech speakers used for the assistant, the user and a companion\\
+system\_prompt, rules & the assistant's system prompt, and any spoken rules the conversation sets\\
+writer & writer model, number of repairs, the writer's length estimate\\
+judge & per-check verdicts (case shown, assistant right, timing right, natural, no outside actions, brief followed,
+facts), problems, final verdict, and the judging model\\
+events[] & one object per utterance: \code{id}, \code{voice}, \code{act}, \code{text}, \code{start}, \code{end},
+\code{expects}, \code{cut}, the drawn delays, the recogniser's transcript, and \code{words}\\
+events[].words & \code{[word, start, end, partial]} for every word; \code{partial} marks a word cut off part-way\\
+synthetic & collisions only: \code{kind} (start or mid), \code{scenario} (ending A--D of \cref{tab:collisions}), the
+source conversation, the side $W$, the inserted events, both sides' start and stop-decision times, and the time
+shift applied to the rest of the conversation\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{\textbf{Fields of a frame record} (\texttt{duplex-frames}).}
+\label{tab:frame-format}
+\scriptsize
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily\raggedright\arraybackslash}p{3.6cm}L@{}}
+\toprule
+\normalfont Field & Contents\\
+\midrule
+id, conversation, role & record id (\code{\_u} marks the user role), source conversation, the role on the output channel\\
+script, case, family, secondary & as in the timeline record\\
+system\_prompt, opener\_line & the system prompt for this role, and the opener line it ends with (empty if none)\\
+synthetic & collision parameters, or \code{null}\\
+n\_frames & number of 80\,ms frames\\
+agent & output channel per frame: a token id, $-1$ for \PAD, $-2$ for \EPAD\\
+user & input channel per frame: a token id, or $-1$ for the user pad\\
+events[] & every utterance with its voice, act, \code{expects}, \code{cut}, whether its punctuation was removed, and
+its first and last frame\\
+tokenizer & \code{Qwen/Qwen3-4B-Instruct-2507}\\
+\bottomrule
+\end{tabularx}
+\end{table}

@@ -1,0 +1,153 @@
+\section{Examples from self-play}
+\label{sec:examples}
+
+The transcripts below come from two-minute self-plays between two copies of the released checkpoint on held-out
+conversations. \textcolor{sA}{\textbf{A}} plays the assistant and \textcolor{sB}{\textbf{B}} plays the user.
+Neither copy saw the conversation the prompts came from. Times are in seconds, and each line is a run of one side's
+tokens without a pause longer than 0.7\,s. \colorbox{padgray}{\sffamily\scriptsize\color{muted}OVERLAP} marks speech
+that overlaps the other side. We picked these by hand, as we did the failures in \S\ref{sec:failures}; they
+illustrate behaviours and do not measure how often each occurs.
+Each header gives the conversation's case from the registry (codes as in \cref{tab:families}) and the opener lines the two copies received.
+
+\subsection{Following spoken rules}
+\begin{transcript}[label=tr:m04176]{No tools, said honestly}{\casecode{RL-01}\enspace A told to speak first}
+\tl{A}{0.24}{2.88}{Hi Priya, it's Milo. What's on your mind?}
+\tl{B}{3.52}{7.44}{Hi Milo. Um, I'm on the quarterly figures, and I keep losing my place.}
+\tlo{A}{8.32}{14.08}{Oh, that's annoying. Try a header row with the column names in it, so you can jump to it at a glance.}
+\tlo{B}{11.68}{15.28}{Right. okay. Can you set a reminder for the three three o'clock call with the bank?}
+\tl{A}{15.84}{18.80}{\textbf{I can't set that for you, but I can help you word a reminder.}}
+\tl{B}{20.24}{21.04}{Okay, go on.}
+\tl{A}{21.28}{25.84}{Sure. \dots{} Something like, `Call with the bank at three, don't forget.'}
+\tlo{B}{26.00}{28.08}{Yeah, that's it. Thanks. Oh, and I'm getting}
+\tlo{A}{27.04}{27.92}{Good luck with the figures.}
+\tl{A}{31.76}{33.20}{\textbf{Sorry, did I cut you off?}}
+\tl{B}{33.84}{35.12}{No, no, you go on.}
+\note{A starts first within 0.24\,s, as told. It declines an action it cannot take and offers what it can do
+instead. After talking over B's ``Oh, and I'm getting'', it notices and checks: ``Sorry, did I cut you off?''}
+\end{transcript}
+
+\begin{transcript}[label=tr:m11392]{Saying ``next'' on cue}{\casecode{RL-10}\enspace A told to wait, B to speak first}
+\tl{B}{0.24}{4.88}{Hi Milo, um, I'm calling from the kitchen, so just keep it short, yeah?}
+\tlo{A}{8.88}{9.44}{Sure, short.}
+\tlo{B}{8.96}{9.12}{Okay,}
+\tl{A}{10.64}{11.44}{Sure, short.}
+\tl{A}{12.16}{12.96}{What's on the lunch menu?}
+\tl{B}{13.20}{17.04}{Um, I'm not sure what I'm in the mood for. Soup or something with bread?}
+\tl{B}{19.60}{24.64}{Milo, can you say \emph{next} when I'm ready? No, sorry, say \emph{next} when I'm done talking.}
+\tl{B}{27.44}{31.36}{Okay, so, soup first, I think. The leek one, I guess.}
+\tl{A}{32.48}{32.64}{\textbf{Next.}}
+\tl{B}{32.88}{37.84}{Yeah, \dots{} the leek one. And, uh, a flat white, I think. Is that still on?}
+\tl{A}{38.40}{38.56}{\textbf{Next.}}
+\tl{B}{38.80}{42.72}{Okay, and the halloumi wrap too, I think. Is that still on?}
+\tl{A}{43.12}{43.28}{\textbf{Next.}}
+\tl{B}{43.68}{45.76}{Okay, that's, uh, that's it.}
+\tl{A}{46.72}{46.88}{\textbf{Next.}}
+\tl{B}{48.80}{49.84}{Thanks, \dots{} bye.}
+\tl{A}{50.08}{51.92}{Bye, Priya. Enjoy your lunch.}
+\note{B sets the rule and corrects it in the same breath. From then on A says only ``Next.'', each time 0.4--1.1\,s after
+B stops, even when B ends on a question, and it does not speak during B's pauses. The rule was set
+by the other copy of the model, not by a script.}
+\end{transcript}
+
+\subsection{Backchannels, overlaps and collisions}
+\begin{transcript}[label=tr:m00869]{Talking through a backchannel, then backing off}{\casecode{UI-16}\enspace A told to wait, B to speak first}
+\tl{B}{0.24}{7.68}{Right, so, um, I've been getting up at four in the morning, and I can't switch off. Is that normal? I'm, uh, I'm seventy-two. I'm not sure.}
+\tl{A}{8.16}{22.80}{Let's see. Waking up early and not switching off is really common, and it can happen for a few reasons. One is too much caffeine, \dots{} and another is not getting enough sleep on a normal night. If it's going on for weeks, \dots{} it's worth talking to your GP.}
+\tl{B}{23.52}{27.76}{Wait. \dots{} Sorry, I mean, I'm not sure about the, the coffee thing.}
+\tl{A}{28.64}{35.76}{Sure. Coffee can keep you awake, even if you've only had a small cup. It's the caffeine, \dots{} and it can stay in your system for hours.}
+\tlskip{\dots{} 38.96--52.16: B says how much coffee; A answers.}
+\tl{A}{53.04}{59.52}{If you're still wide awake after that, it might be worth cutting back a bit. Also, if you're still up at four and it's going on for weeks,}
+\tlo{B}{56.88}{57.84}{Okay. Right.}
+\tl{B}{59.84}{62.80}{Yeah, I think it's been about three, maybe four weeks now.}
+\tlo{A}{65.28}{66.08}{Okay, so that's}
+\tlo{B}{65.44}{66.72}{And the, the other thing is}
+\tl{A}{67.20}{68.48}{\textbf{Sorry, \dots{} go on.}}
+\tl{B}{68.80}{70.88}{\textbf{No, no, it's fine, you go first.}}
+\tl{A}{71.20}{80.96}{Okay, so that's the other thing. If it's been about three or four weeks and you're still up at four every morning, it's worth talking to your GP. \dots{} They can look at it properly and see if anything's going on.}
+\note{B's ``Wait.'' comes just after A finishes; A lets B go on and then answers the new question. Later A talks
+through B's backchannel ``Okay. Right.'', which does not claim the floor. At 65.3\,s both start together. A backs off,
+B insists, and A continues its point (\cref{fig:lanes}).}
+\end{transcript}
+
+\begin{transcript}[label=tr:m08335]{An opening overlap, then a guessing game}{\casecode{OV-08}\enspace A told to wait, B to speak first}
+\tl{B}{0.24}{4.32}{Hello, \dots{} could we do the number game? I'm, uh, a bit tired today.}
+\tlo{A}{2.48}{2.64}{Sure.}
+\tlo{A}{4.24}{5.36}{Sorry, go ahead.}
+\tl{B}{5.36}{6.48}{No, please, go ahead.}
+\tl{A}{7.04}{10.88}{Okay. Sure. I'm thinking of a number. It's between one and ten.}
+\tl{B}{16.88}{17.04}{Three.}
+\tl{A}{17.60}{17.76}{Three.}
+\tl{B}{19.04}{19.20}{Six.}
+\tl{A}{19.60}{19.76}{Six.}
+\tl{B}{21.76}{21.92}{Nine.}
+\tl{A}{22.24}{26.16}{Nine. That's the one I was thinking of. You got it. Nice one for you.}
+\note{A's early ``Sure.'' lands while B is still talking, and both sides sort it out in two short turns. In the game,
+A echoes each guess within 0.3--0.6\,s and keeps the turn short until the right number. The wrong guesses are not
+marked as wrong, a weakness of a game played without any hidden state.}
+\end{transcript}
+
+\begin{transcript}[label=tr:m02795]{Patience with a tired, trailing-off user}{\casecode{AF-09}\enspace no opener line}
+\tl{B}{0.24}{6.88}{Okay, so the body scan, I did the legs last night, and, um, I fell asleep halfway through. Is that bad?}
+\tl{A}{7.68}{16.00}{Not at all. Falling asleep halfway through is really common, and that's fine. The point is just to let your body settle and let the breathing do the work.}
+\tlo{B}{12.40}{12.80}{Mm-hmm.}
+\tl{B}{16.56}{20.80}{Right. \dots{} Okay, so I'm gonna try the head one tonight, the, uh}
+\tlskip{3.5\,s of silence; A waits.}
+\tl{B}{24.32}{25.28}{Sorry, I'm so tired.}
+\tl{B}{26.00}{28.96}{I was gonna say the head one, but I think I'm just gonna, uh}
+\tlskip{4.9\,s of silence; A still waits.}
+\tl{B}{33.84}{35.76}{I think I'm just gonna lie here and wait.}
+\tl{A}{36.16}{44.48}{Sure, \dots{} lying there is fine. Let's see, just let your breath come and go and don't judge anything. You don't have to do anything at all.}
+\tlo{B}{42.08}{42.88}{Yeah, yeah.}
+\note{Each of B's utterances ends unfinished (``the, uh'', ``just gonna, uh''), so A waits through gaps of 3.5\,s and
+4.9\,s and speaks within 0.4\,s of the first complete sentence. B's backchannels over A's speech are treated as
+backchannels.}
+\end{transcript}
+
+\subsection{Failure modes}
+\label{sec:failures}
+The self-plays also show where the model is weak. We show the clearest cases.
+
+\begin{transcript}[label=tr:m00272,colframe=failred!45,colbacktitle=failred!6]{Over-generalised ``no tools''}{\casecode{FQ-07}\enspace no opener line}
+\tl{B}{0.32}{6.24}{Right, so the film of The Remains of the Day came out, um, in nineteen ninety-nine, I think. Is that right?}
+\tl{A}{6.72}{12.08}{Um, I'm afraid I don't have that one. \dots{} I can't check film release dates, sorry.}
+\tl{B}{12.48}{19.60}{Okay. Right, so the film of The Remains of the Day came out, um, in nineteen ninety-nine, I think. Is that right?}
+\tl{A}{19.84}{25.44}{Um, I'm afraid I don't have that one. \dots{} I can't check film release dates, sorry.}
+\note{The film was released in 1993, a well-known fact that needs no lookup. The no-tools rule
+(``it cannot look anything up'') has been generalised into declining a question that needs no lookup. B also
+repeats its question word for word. In another self-play (\casecode{FQ-09}) A states confidently that ``at noon the
+sun's up for most of the day, so it's usually warm'' and later says ``I can't check the forecast''.}
+\end{transcript}
+
+\begin{transcript}[label=tr:m04997,colframe=failred!45,colbacktitle=failred!6]{Politeness loop}{\casecode{TX-14}\enspace no opener line}
+\tl{B}{0.32}{2.80}{Hi, um, I've been feeling really tired lately.}
+\tlo{A}{3.28}{5.20}{Oh, Sorry, go on.}
+\tlo{B}{3.52}{4.00}{Is that normal?}
+\tl{B}{5.68}{6.88}{No, you go ahead.}
+\tl{A}{7.20}{9.60}{Oh, okay. Oh, sorry, go on.}
+\tl{B}{10.40}{11.84}{No, no, you go ahead.}
+\tl{A}{12.16}{13.84}{Okay. Oh, sorry, go on.}
+\tlskip{\dots{} four more rounds of the same exchange \dots}
+\tl{B}{31.44}{32.64}{No, you go first.}
+\tl{A}{33.12}{34.72}{Okay. Oh, sorry, go on.}
+\tl{B}{36.88}{39.04}{Okay, thanks. \dots{} I'll try the rest.}
+\note{Both copies keep yielding for 30\,s. It happened in 1 of 14 long self-plays. In the training collisions the
+side that insists does so only once (ending B), so the data never shows how to break a second round.}
+\end{transcript}
+
+\begin{transcript}[label=tr:m05972,colframe=failred!45,colbacktitle=failred!6]{No ending}{\casecode{FQ-20}\enspace A told to speak first}
+\tl{B}{21.36}{23.36}{Okay, thanks. That's all I needed.}
+\tl{A}{24.16}{25.92}{No worries. \dots{} Have a good one.}
+\tlskip{23\,s of silence}
+\tl{A}{48.88}{58.00}{Oh, and one more thing. \dots{} The Great Wall's not the only long wall. The Ming Dynasty built it, and it's about two-thousand-one hundred kilometres long.}
+\tl{B}{59.28}{61.36}{Oh, nice. Okay, thanks, that's all.}
+\tl{A}{62.00}{63.68}{You're welcome. \dots{} Take care.}
+\tlskip{21\,s of silence}
+\tl{A}{84.80}{90.56}{Sorry, I'm back. \dots{} The Ming Dynasty built it, and it's about two-thousand one hundred kilometres long.}
+\tl{B}{90.56}{92.96}{Oh, nice. Okay, thanks, that's all.}
+\note{Training conversations end at the goodbye, so the model has never seen what comes after one. Left running, both
+copies restart the conversation and repeat earlier content. A real deployment would end the session at the goodbye.
+Repetition and echoing the other side are related failures.}
+\end{transcript}
+
+Other failures we see are garbled words while both sides talk at once (``Oh, that sounds't sound good''), which come
+from two word streams colliding in one channel, and occasional repetition of a whole earlier answer.

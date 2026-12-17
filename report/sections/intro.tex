@@ -1,0 +1,72 @@
+\section{Introduction}
+\label{sec:intro}
+
+Most voice assistants are turn-based. A voice activity detector decides that the user has finished, the
+system transcribes the turn, a language model writes a reply, and a speech synthesiser reads it out. The
+model never acts while the other person is speaking, so it cannot do much of what people do in
+conversation. People reply about 130\,ms after the other person stops, and a third of floor changes start
+before the other person has finished (\S\ref{sec:timing}). Listeners say ``mm-hmm'' without taking the
+floor, speakers stop when they are interrupted, and a listener waits through a long pause when a sentence
+is clearly unfinished. Two people who start at the same moment quickly settle who goes on, sometimes
+with a few words (``Sorry, go on.'' / ``No, you go.''). A \emph{full-duplex} model listens and speaks
+at the same time, so it can make all of these decisions while the conversation is happening.
+
+Recent full-duplex systems model audio directly~\citep{nguyen2023dgslm,defossez2024moshi,veluri2024syncllm,ma2024lslm}.
+That couples two hard problems. One is \emph{when} to speak: start, wait, stop, yield or back off. The other is \emph{how} to sound:
+the acoustics and prosody of speech. This report addresses the first problem on its own. \model
+is a language model that runs on an 80\,ms clock with two token channels (\cref{fig:frames}). In every
+frame it reads one token from the other speaker, whose words arrive as they are heard, and writes one
+token of its own, which is either a word piece or silence. Text is the narrowest interface to speech in
+both directions. It can be fed by a streaming recogniser or by a speech encoder, and the model's
+output can drive a streaming synthesiser or condition an audio decoder. Studying timing at the token level
+lets us train on precisely timed synthetic conversations, test the model in self-play, and keep the
+knowledge and instruction following of a strong instruction-tuned LLM.
+
+The model is \texttt{Qwen3-4B-Instruct-2507}~\citep{qwen3} with LoRA adapters~\citep{hu2021lora} and a
+few new parameters. Its vocabulary head is frozen and used only on frames where the model speaks. A
+separate three-way head decides between silence, an announcement that a word follows, and a word. We train
+it on conversations from a data pipeline built for turn-taking. A registry of 397 cases is turned
+into scripts by a writer LLM, and code draws the exact timings from distributions
+measured on real telephone conversations~\citep{godfrey1992switchboard}. The scripts are spoken with TTS,
+checked with a recogniser and force-aligned, so every word has a time. Every conversation is trained from
+both sides, so one checkpoint can be either the assistant or the user. Two copies can therefore talk to each
+other, and this self-play is our main evaluation tool.
+
+\paragraph{Contributions}
+\begin{itemize}
+  \item \textbf{A frame-synchronous LLM with a factored output head} (\S\ref{sec:model}). Timing and content
+  are predicted separately, so the LLM's frozen vocabulary head is only used on frames that carry a word.
+  An \EPAD token, as in Moshi's text stream, announces each word one frame early, and a trainable copy of the
+  embedding table keeps the two channels apart.
+  \item \textbf{A data pipeline for turn-taking} (\S\ref{sec:data}): 397 cases in 25 families, timing drawn
+  from real conversations, a rule that no action may depend on words the speaker has not yet heard, and 1,000
+  synthetic collisions. It produces 4,237 conversations (65.8\,h) with a time for every word.
+  \item \textbf{Controllable openings and self-play} (\S\ref{sec:results}). A line in the system prompt sets who
+  speaks first; the model follows it in 99--100\% of held-out openings. Two copies settle simultaneous starts
+  with spoken backoffs, and the model follows spoken timing rules.
+  \item \textbf{An open backbone for full-duplex speech-to-speech} (\S\ref{sec:backbone}). We release the
+  weights, the conversation timelines with a time for every word, and the training frames on the Hugging Face Hub
+  (\S\ref{sec:release}). Speech front and back ends attach to the two token channels without retraining the core.
+\end{itemize}
+
+\subsection{Related work}
+\label{sec:related}
+\paragraph{Full-duplex spoken dialogue models}
+dGSLM~\citep{nguyen2023dgslm} generates both channels of a spoken dialogue from discrete speech units with a
+dual-tower transformer. It learns turn-taking, overlap and backchannels from two-channel audio, but has no
+text and no knowledge. Moshi~\citep{defossez2024moshi} models the user's and its own audio streams in parallel.
+It predicts time-aligned text tokens as an ``inner monologue'' before its own audio tokens, which inspired our
+view of text as the first stage of a speech model. SyncLLM~\citep{veluri2024syncllm} adds time information to an LLM so that it
+runs in sync with a real-time clock, and trains it mostly on spoken dialogue synthesised from text
+dialogue. LSLM~\citep{ma2024lslm} adds a listening channel to a speaking model and compares ways of fusing
+the two. Our model differs in two ways. It is a text-level model on a fixed clock, and it keeps the base LLM's
+vocabulary head frozen and separate from the timing decision.
+
+\paragraph{Data and evaluation}
+Real two-channel conversational speech is scarce. It rarely contains an assistant that follows instructions,
+and it never shows the hidden reason behind a speaker's choice of timing. Sun et al.~\citep{sun2026harness} synthesise
+full-duplex conversations with a harness of scenario prompts, LLM-written scripts, TTS and placement on a
+timeline. Our pipeline follows the same plan, with the changes listed in \S\ref{sec:data}.
+Full-Duplex-Bench~\citep{lin2025fdb} evaluates pause handling, backchannels, smooth turn-taking and
+interruptions. It takes speech in and out, so it applies to speech systems built on this model rather than to the
+text-level model itself (\S\ref{sec:limitations}).

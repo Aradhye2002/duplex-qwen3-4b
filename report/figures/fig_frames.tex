@@ -1,0 +1,51 @@
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[x=0.632cm,y=1cm,font=\sffamily\footnotesize,
+  cell/.style={rounded corners=1.2pt,draw=none,fill=padgray},
+  utok/.style={rounded corners=1.2pt,draw=sB,line width=0.55pt,fill=sB!12},
+  atok/.style={rounded corners=1.2pt,draw=sA,line width=0.55pt,fill=sA!12},
+  etok/.style={rounded corners=1.2pt,draw=none,fill=sA!55}]
+  \def\N{20}
+  \node[anchor=east,align=right,text=muted] at (-0.2,0)    {user speech};
+  \node[anchor=east,align=right]            at (-0.2,-0.75) {\textbf{in:} user token $x_t$};
+  \node[anchor=east,align=right]            at (-0.2,-1.5)  {\textbf{out:} model token $y_t$};
+  \node[anchor=east,align=right,text=muted] at (-0.2,-2.25) {model speech};
+  \foreach \a/\b/\w in {0/2/Is,2/4/it,4/8/far?}{
+    \fill[sB!22,rounded corners=2pt] (\a+0.05,-0.2) rectangle (\b-0.05,0.2);
+    \node at ({(\a+\b)/2},0) {\w};}
+  \foreach \f in {0,...,19}{\fill[cell] (\f+0.06,-0.95) rectangle (\f+0.94,-0.55);}
+  \foreach \f/\t in {2/Is,4/it,9/far,10/?}{
+    \draw[utok] (\f+0.06,-0.95) rectangle (\f+0.94,-0.55); \node at (\f+0.5,-0.75) {\t};}
+  \foreach \f in {0,...,19}{\fill[cell] (\f+0.06,-1.7) rectangle (\f+0.94,-1.3);}
+  \foreach \f in {12,15}{
+    \fill[etok] (\f+0.06,-1.7) rectangle (\f+0.94,-1.3);
+    \node[text=white,font=\sffamily\fontsize{5.2}{6}\selectfont\bfseries] at (\f+0.5,-1.5) {EPAD};}
+  \foreach \f/\t in {13/No,14/{,},16/it,17/'s,18/close,19/.}{
+    \draw[atok] (\f+0.06,-1.7) rectangle (\f+0.94,-1.3); \node[font=\sffamily\fontsize{5.8}{6}\selectfont] at (\f+0.5,-1.5) {\t};}
+  \foreach \a/\b/\w in {13/15/{No,},16/18/{it's},18/20/{close.}}{
+    \fill[sA!22,rounded corners=2pt] (\a+0.05,-2.45) rectangle (\b-0.05,-2.05);
+    \node at ({(\a+\b)/2},-2.25) {\w};}
+  \draw[-{Latex[length=1.6mm]},muted,line width=0.5pt] (7.95,-0.21) to[out=-60,in=110] (9.35,-0.54);
+  \node[anchor=west,text=muted,font=\sffamily\scriptsize] at (8.25,0) {each word arrives as a token 40\textendash 200\,ms after it ends};
+  \draw[decorate,decoration={brace,amplitude=3pt,mirror},muted] (12.08,-1.76) -- (13.92,-1.76);
+  \node[text=muted,font=\sffamily\scriptsize,anchor=east] at (12.0,-1.9) {announce, then speak};
+  \draw[rule,line width=0.5pt] (0,-2.75) -- (\N,-2.75);
+  \foreach \f/\s in {0/0,5/0.4,10/0.8,15/1.2,20/1.6}{
+    \draw[rule] (\f,-2.75) -- (\f,-2.82);
+    \node[text=muted,anchor=north,font=\sffamily\scriptsize] at (\f,-2.82) {\s\,s};}
+  \node[text=muted,anchor=north east,font=\sffamily\scriptsize] at (-0.2,-2.82) {frame clock (80\,ms)};
+  \begin{scope}[shift={(0.3,-3.5)},font=\sffamily\scriptsize]
+    \fill[cell] (0,-0.12) rectangle (0.5,0.12); \node[anchor=west] at (0.6,0) {\PAD (silence)};
+    \fill[etok] (4.0,-0.12) rectangle (4.5,0.12); \node[anchor=west] at (4.6,0) {\EPAD (a word comes next)};
+    \draw[atok] (10.1,-0.12) rectangle (10.6,0.12); \node[anchor=west] at (10.7,0) {model word piece};
+    \draw[utok] (14.7,-0.12) rectangle (15.2,0.12); \node[anchor=west] at (15.3,0) {user word piece};
+  \end{scope}
+\end{tikzpicture}
+\caption{\textbf{Two token channels on one clock.} Every 80\,ms frame the model reads one token from
+the other speaker and writes one of its own. A user word enters the input channel as text shortly after
+it has been spoken. The model's output is \PAD for silence, \EPAD to announce that a word starts on the next
+frame, or a word piece of the LLM's vocabulary. The input embedding at frame $t$ is the
+sum of the user token $x_t$ and the model's own previous output $y_{t-1}$, so the model hears the other side
+while it speaks. The same layout serves either role: swap which voice sits on which channel.}
+\label{fig:frames}
+\end{figure}

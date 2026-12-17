@@ -1,0 +1,143 @@
+\section{Model}
+\label{sec:model}
+
+\subsection{Two channels on one clock}
+A conversation is cut into 80\,ms frames. At frame $t$ the model receives one token $x_t$ from the other
+speaker and emits one token $y_t$ of its own (\cref{fig:frames}). The other speaker's words are written into
+$x$ as text: each word's tokens start on the frame after the word has been heard, one token per frame. Frames
+with nothing new carry a learned \emph{user pad}. The model's output $y_t$ is one of
+\begin{itemize}
+  \item \PAD: silence;
+  \item \EPAD: silence, and a word starts on the next frame;
+  \item a word piece $w$ from the base LLM's vocabulary $\mathcal{V}$ (151,936 entries).
+\end{itemize}
+A word is said on the frames that carry its tokens, so speaking rate and pauses are visible in the token
+stream. Conversational English runs at about 230 words per minute (\S\ref{sec:timing}), or 3.8 words per second
+against 12.5 frames per second, so one token per frame is enough for one speaker.
+
+\subsection{Input}
+The two channels are summed into one input vector per frame:
+\begin{equation}
+  \mathbf{e}_t \;=\; U[x_t] \;+\; A[y_{t-1}],
+  \qquad
+  A[y] = \begin{cases} E[y] & y \in \mathcal{V}\\ \mathbf{s}_y & y \in \{\PAD,\EPAD,\START\}\end{cases}
+  \label{eq:input}
+\end{equation}
+where $E$ is the base model's (frozen) embedding table, $\mathbf{s}$ are three new vectors, and \START stands in
+for $y_0$. The other speaker's tokens use $U$, a trainable copy of $E$, because a sum of two
+embeddings has no order. If both channels used $E$, ``you'' from the user and ``you'' from the model would
+look the same. $U$ is also where a speech front end connects (\S\ref{sec:backbone}). \PAD and
+\START start at zero, so a silent model adds nothing to the frame and the LLM sees the user token alone. The
+system prompt is fed first as an ordinary ChatML~\citep{qwen3} system turn, followed by an assistant header. Frames
+begin after that.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\sffamily\footnotesize,>={Latex[length=2mm]},
+  tr/.style={draw=sA,line width=0.6pt,fill=sA!9,rounded corners=3pt,align=center,inner sep=4pt},
+  fz/.style={draw=rule,line width=0.6pt,fill=padgray,rounded corners=3pt,align=center,inner sep=4pt},
+  io/.style={align=center,inner sep=2pt},
+  ar/.style={->,line width=0.6pt,color=ink!70}]
+  \node[io] (x) at (0,1.15) {user token\\$x_t$};
+  \node[io] (y) at (0,-1.15) {own last token\\$y_{t-1}$};
+  \node[tr,minimum width=2.6cm] (U) at (2.75,1.15) {\faFire\ user table $U$\\[-1pt]{\scriptsize copy of $E$, trained}};
+  \node[fz,minimum width=2.6cm] (E) at (2.75,-1.15) {\faSnowflake\ embeddings $E$\\[-1pt]{\scriptsize\textcolor{sA}{+ \PAD, \EPAD, \START (new)}}};
+  \node[circle,draw=ink!70,line width=0.6pt,inner sep=1.5pt] (sum) at (4.7,0) {$+$};
+  \node[fz,minimum width=3.0cm,minimum height=3.1cm] (lm) at (7.05,0) {};
+  \node[align=center] at (7.05,0.75) {\faSnowflake\ \textbf{Qwen3-4B}\\[-1pt]{\scriptsize Instruct-2507, 36 layers}};
+  \node[tr,minimum width=2.5cm] at (7.05,-0.55) {\faFire\ LoRA $r{=}64$\\[-1pt]{\scriptsize q k v o gate up down}};
+  \node[tr,minimum width=2.4cm] (th) at (10.35,1.0) {\faFire\ type head\\[-1pt]{\scriptsize\PAD\,/\,\EPAD\,/\,\WORD}};
+  \node[fz,minimum width=2.4cm] (wh) at (10.35,-1.0) {\faSnowflake\ LM head\\[-1pt]{\scriptsize tied to $E$}};
+  \node[io,align=left] (out) at (13.45,0) {$P(\PAD)$\\[2pt]$P(\EPAD)$\\[2pt]$P(\WORD)\cdot P_{\text{LLM}}(w)$};
+  \draw[ar] (x) -- (U); \draw[ar] (y) -- (E);
+  \draw[ar] (U.east) -| (sum.north); \draw[ar] (E.east) -| (sum.south);
+  \draw[ar] (sum) -- node[above,font=\sffamily\scriptsize]{$\mathbf{e}_t$} (lm.west);
+  \draw[ar] (lm.east) -- node[above,font=\sffamily\scriptsize,pos=0.35]{$\mathbf{h}_t$} ++(0.35,0) |- (th.west);
+  \draw[ar] (lm.east) ++(0.35,0) |- (wh.west);
+  \draw[ar] (th.east) -- ++(0.25,0) |- ([yshift=6pt]out.west);
+  \draw[ar] (wh.east) -- ++(0.25,0) |- ([yshift=-8pt]out.west);
+  \node[font=\sffamily\scriptsize,text=muted,anchor=north] at (10.35,-1.42) {only on \WORD frames};
+  \draw[ar,dashed,color=muted] (out.south) -- ++(0,-1.55) -| node[pos=0.25,below,font=\sffamily\scriptsize,text=muted]{sample $y_t$; it is fed back at frame $t{+}1$} (y.south);
+  \node[font=\sffamily\scriptsize,anchor=west] at (-0.6,-2.95) {\textcolor{sA}{\faFire}\ trainable\qquad \textcolor{muted}{\faSnowflake}\ frozen};
+\end{tikzpicture}
+\caption{\textbf{Architecture.} The base LLM, its embedding table and its tied vocabulary head stay frozen. Training adds
+LoRA adapters, a trainable copy of the embedding table for the other speaker's tokens, three special input vectors
+and a three-way type head. With the adapters switched off and only the prompt as input, the model is the base LLM.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Factored output head}
+\label{sec:head}
+The hidden state $\mathbf{h}_t$ goes to two heads. A new linear \emph{type head} decides what kind of
+frame this is, and the base LLM's own vocabulary head decides which word piece it carries:
+\begin{equation}
+  P(y_t = \PAD) = \pi_t^{\PAD},\qquad
+  P(y_t = \EPAD) = \pi_t^{\EPAD},\qquad
+  P(y_t = w) = \pi_t^{\WORD}\cdot \operatorname{softmax}(E\,\mathbf{h}_t)_w ,
+  \label{eq:head}
+\end{equation}
+with $\boldsymbol{\pi}_t = \operatorname{softmax}(W\mathbf{h}_t + \mathbf{b})$. Qwen3-4B ties its output head to $E$, so the
+word distribution is the base model's next-token distribution computed on the adapted hidden state. Two
+reasons motivate this split. First, silence dominates: about 86\% of the model's frames are \PAD or \EPAD
+(\cref{tab:frames}). A single softmax over $\mathcal{V}\cup\{\PAD,\EPAD\}$ would spend most of its training signal
+pushing word logits down, and would interfere with the frozen head. Second, the type distribution is the
+quantity we want to control at inference: its temperature sets how decisive the timing is, without
+changing the words. The training loss is the negative log-likelihood of every frame, averaged so that each frame counts
+the same:
+\begin{equation}
+  \mathcal{L} \;=\; \frac{1}{T}\sum_{t=1}^{T}\Big[-\log \pi_t^{\,\tau(y_t)} \;-\; \mathbf{1}[y_t\in\mathcal{V}]\,
+  \log\operatorname{softmax}(E\,\mathbf{h}_t)_{y_t}\Big],
+  \label{eq:loss}
+\end{equation}
+where $\tau(y)$ is the type of $y$ and $T$ the number of frames. Vocabulary logits are computed only on word frames,
+which also saves memory on long conversations (up to 3,000 frames, four minutes, per sequence).
+
+\paragraph{Why \EPAD}
+\EPAD marks the frame just before a word that does not directly follow another of the model's tokens. The
+convention is the one Moshi uses for its text stream~\citep{defossez2024moshi}: in training, the \PAD immediately
+before each such word becomes \EPAD, so \EPAD is always followed by a word and every word that follows silence
+is announced. As in Moshi, it splits the decision to \emph{start} speaking from the choice of the first word. In a
+model that speaks over another person, that start decision is the turn-taking decision itself, and the type head
+makes it explicitly. At inference we enforce the same grammar: a word cannot follow \PAD or \START, and \EPAD must be
+followed by a word. One frame of announcement is also useful to a downstream synthesiser, which can begin to
+prepare audio 80\,ms before the word arrives.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Parameters.} 521\,M parameters are trained, 13\% of the size of the base model, which stays untouched.}
+\label{tab:params}
+\small
+\begin{tabularx}{\linewidth}{@{}Lrrll@{}}
+\toprule
+Component & Shape & Parameters & Initialisation & Learning rate \\
+\midrule
+LoRA adapters ($r{=}64$, $\alpha{=}128$) & $7\times36$ matrices & 132.1\,M & standard & $1\times10^{-4}$ \\
+User table $U$ & $151{,}936\times2{,}560$ & 389.0\,M & copy of $E$ & $2\times10^{-5}$ \\
+Special inputs \PAD, \EPAD, \START & $3\times2{,}560$ & 7.7\,K & $0$, $\mathcal{N}(0,\sigma_E^2)$, $0$ & $3\times10^{-4}$ \\
+User pad & $2{,}560$ & 2.6\,K & $0$ & $3\times10^{-4}$ \\
+Type head $W,\mathbf{b}$ & $3\times2{,}560 + 3$ & 7.7\,K & $W{=}0$, $\mathbf{b}$ = log base rates & $3\times10^{-4}$ \\
+\midrule
+\textcolor{muted}{Frozen: Qwen3-4B-Instruct-2507, incl.\ tied $E$} & & \textcolor{muted}{4.0\,B} & & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{One model, both roles}
+The frame layout does not depend on who is speaking. Every training conversation is exported twice: once with
+the assistant on the output channel and once with the user there (\S\ref{sec:export}). In the user role, the system
+prompt describes the person to play: their persona, the topic, what happens in the conversation, and, for
+context only, what the assistant was told (\cref{app:prompts}). The system prompt can also end with an
+\emph{opener line} that says who speaks first (``Speak first.'' / ``Wait for the user to speak first.''). A single
+checkpoint therefore plays either side of a conversation.
+
+\subsection{Decoding and self-play}
+\label{sec:decoding}
+Inference is one forward step per frame with a key--value cache. Timing is sampled from $\boldsymbol{\pi}_t$
+at temperature 1. Words are chosen greedily (text temperature 0). The \EPAD grammar above is applied as a constraint.
+
+For \textbf{self-play}, two copies of the checkpoint run side by side. Copy A gets an assistant system prompt
+and copy B a user system prompt. Each copy's output tokens are fed to the other's input channel two frames
+(160\,ms) later, as if heard over a line with a short delay. Self-play runs for 1,500 frames (two minutes) from an
+empty conversation. This tests
+the timing behaviour as a closed loop: an early start, a missed stop or a failure to yield shows up in the
+other copy's reaction, and so on for the rest of the conversation.

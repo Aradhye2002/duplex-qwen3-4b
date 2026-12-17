@@ -1,0 +1,95 @@
+\section{Training}
+\label{sec:training}
+
+We train the adapters, the user table and the new pieces jointly on both roles with the loss of \cref{eq:loss}.
+Training starts from the base model. Sequences are the system prompt
+followed by up to 3,000 frames (four minutes); the few longer records (the longest has 3,701 frames) are truncated. Each
+optimiser step sees 26 conversations, and two epochs take 790 steps, about 48 minutes on one H200
+(\cref{tab:hparams}). The base model runs in bfloat16 and the trained parameters are kept in float32.
+
+\begin{table}[h]
+\centering
+\caption{\textbf{Training configuration} of the released checkpoint.}
+\label{tab:hparams}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}lL@{\hspace{1.2em}}lL@{}}
+\toprule
+Base model & Qwen3-4B-Instruct-2507 & Epochs / steps & 2 / 790\\
+LoRA & $r{=}64$, $\alpha{=}128$, dropout 0.05, all 7 projections & Batch & 2 $\times$ 13 accumulation = 26 conversations\\
+LR, adapters / new pieces & $10^{-4}$ / $3{\times}10^{-4}$ & Warmup, clipping & 30 steps; gradient norm 1.0\\
+LR, user table & $2{\times}10^{-5}$ & Max frames & 3,000 (240\,s)\\
+Weight decay & 0 & Hardware, time & 1$\times$H200, $\approx$48 min\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\Cref{fig:curves} shows the validation curves. Most of the gain comes in the first 100 steps, when the model learns
+the frame grammar and the timing of the data. After that, the loss falls slowly and has flattened by the end of
+the second epoch. The user role is harder than the assistant role in every metric. User behaviour is much less
+predictable by design (\S\ref{sec:scripts}): users trail off, change topic and interrupt, while the assistant's
+timing is narrow and rule-bound.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[group style={group size=2 by 1,horizontal sep=1.6cm},
+  width=0.47\linewidth, height=5.0cm,
+  xmin=0, xmax=820, xtick={0,200,400,600,800},
+  tick label style={font=\sffamily\scriptsize,text=muted},
+  label style={font=\sffamily\scriptsize,text=muted},
+  title style={font=\sffamily\footnotesize\bfseries,text=ink,yshift=-4pt},
+  axis line style={rule}, tick style={rule}, major tick length=2pt,
+  ymajorgrids, grid style={rule!60,line width=0.3pt},
+  axis x line*=bottom, axis y line*=left,
+  every axis plot/.append style={line width=1.4pt},
+  xlabel={optimiser step}]
+\nextgroupplot[title={(a) Loss per frame}, ymin=0.32, ymax=0.62, ytick={0.35,0.40,0.45,0.50,0.55,0.60},
+  yticklabel style={/pgf/number format/fixed,/pgf/number format/fixed zerofill,/pgf/number format/precision=2}]
+\addplot[color=muted!60,line width=0.9pt,densely dashed] coordinates {(60,0.4903) (100,0.4401) (200,0.4046) (300,0.3807) (400,0.3745) (500,0.3486) (600,0.3334) (700,0.3355) (790,0.3454)};
+\addplot[color=sA,mark=*,mark size=1.6pt] coordinates {(100,0.3898) (200,0.3681) (300,0.357) (400,0.3514) (500,0.3516) (600,0.3501) (700,0.3477) (790,0.3475)};
+\addplot[color=sB,mark=*,mark size=1.6pt] coordinates {(100,0.4781) (200,0.4472) (300,0.437) (400,0.4281) (500,0.4257) (600,0.4234) (700,0.4204) (790,0.4198)};
+\node[font=\sffamily\scriptsize,text=ink,anchor=south west] at (axis cs:560,0.4235) {val, user role};
+\node[font=\sffamily\scriptsize,text=ink,anchor=south west] at (axis cs:525,0.3545) {val, assistant role};
+\node[font=\sffamily\scriptsize,text=muted,anchor=south west] at (axis cs:30,0.4975) {train};
+\nextgroupplot[title={(b) Validation, both roles}, ymin=0.3, ymax=1.0, ytick={0.3,0.4,0.5,0.6,0.7,0.8,0.9,1.0},
+  yticklabel={\pgfmathparse{100*\tick}\pgfmathprintnumber[fixed,precision=0]{\pgfmathresult}\%}]
+\addplot[color=sC,mark=*,mark size=1.6pt] coordinates {(100,0.963) (200,0.958) (300,0.939) (400,0.951) (500,0.954) (600,0.948) (700,0.950) (790,0.949)};
+\addplot[color=sA,mark=*,mark size=1.6pt] coordinates {(100,0.577) (200,0.597) (300,0.614) (400,0.621) (500,0.622) (600,0.621) (700,0.628) (790,0.628)};
+\addplot[color=sD,mark=*,mark size=1.6pt] coordinates {(100,0.323) (200,0.375) (300,0.452) (400,0.462) (500,0.432) (600,0.450) (700,0.436) (790,0.438)};
+\node[font=\sffamily\scriptsize,text=ink,anchor=north east] at (axis cs:800,0.935) {word frames recognised};
+\node[font=\sffamily\scriptsize,text=ink,anchor=south east] at (axis cs:800,0.64) {next word piece correct};
+\node[font=\sffamily\scriptsize,text=ink,anchor=south east] at (axis cs:800,0.455) {\EPAD recall};
+\end{groupplot}
+\end{tikzpicture}
+\caption{\textbf{Validation curves} (teacher forcing, 209 held-out records). (a) Per-frame loss; at step 0 the
+loss is 1.11 (assistant role) and 1.26 (user role), off the scale. (b) Recall of word frames by the type head,
+accuracy of the next word piece on word frames, and recall of \EPAD frames, which mark the exact frame before a
+word starts.}
+\label{fig:curves}
+\end{figure}
+
+\paragraph{Reading the metrics}
+\emph{Content perplexity} is the perplexity of the word piece on word frames, given that a word is spoken, and is
+comparable to a chat model's perplexity. It falls from 33.0 at step 0, when the base model sees an input format it
+was never trained on, to 4.30. \EPAD recall is low (44\%) because it asks for the exact frame of onset under teacher forcing. A
+start one frame early or late counts as a miss, and the data's own onset times vary by several frames
+(\cref{tab:frames}). The behavioural tests in \S\ref{sec:results} measure timing directly.
+
+\begin{table}[h]
+\centering
+\caption{\textbf{Validation metrics at the final step}, by role. PAD accuracy and word-frame recall are the type
+head's recall on those frame types.}
+\label{tab:val}
+\footnotesize
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+& Loss & Content ppl & Word-piece acc. & \EPAD recall & \PAD acc. & Word-frame recall\\
+\midrule
+Step 0 (base model, new pieces at init) & 1.190 & 33.0 & 40.7\% & 0.0\% & 100\% & 0.0\%\\
+\midrule
+Assistant role & 0.348 & 3.84 & 65.4\% & 51.8\% & -- & --\\
+User role & 0.420 & 4.74 & 60.4\% & 37.4\% & -- & --\\
+Both roles & \textbf{0.384} & \textbf{4.30} & \textbf{62.8\%} & \textbf{43.8\%} & \textbf{97.4\%} & \textbf{94.9\%}\\
+\bottomrule
+\end{tabular}
+\end{table}

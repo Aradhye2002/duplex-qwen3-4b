@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+
+# LaTeX build files
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.fdb_latexmk
+report/*.fls
+report/*.log
+report/*.out
+report/*.toc
+report/main.pdf

@@ -1,0 +1,84 @@
+\documentclass[10pt]{article}
+\input{preamble}
+
+\begin{document}
+
+\thispagestyle{titlepage}
+\vspace*{\stretch{0.6}}
+\begin{center}
+{\sffamily\small\color{accent}\textbf{TECHNICAL REPORT}}\par
+\vspace{0.55cm}
+{\sffamily\fontsize{25}{30}\selectfont\bfseries\color{ink} Duplex-Qwen3-4B}\par
+\vspace{0.22cm}
+{\sffamily\fontsize{14.5}{18}\selectfont\color{ink!80} A Full-Duplex Language Model That Listens While It Speaks}\par
+\vspace{0.5cm}
+{\large \reportauthor}\par
+\vspace{0.35cm}
+{\small\sffamily
+\faCube\enspace\href{https://huggingface.co/\modelrepo}{Model}\qquad
+\faDatabase\enspace\href{https://huggingface.co/datasets/\convrepo}{Conversations}\qquad
+\faTable\enspace\href{https://huggingface.co/datasets/\framesrepo}{Training frames}}\par
+\end{center}
+
+\vspace{0.25cm}
+\begin{abstractbox}
+Spoken conversation is not a sequence of turns. People start before the other has finished, stop when they are
+interrupted, say ``mm-hmm'' without taking the floor, and wait through a pause when a sentence is unfinished.
+We present \textbf{Duplex-Qwen3-4B}, a full-duplex language model built from \texttt{Qwen3-4B-Instruct-2507}
+that runs on an 80\,ms clock. In every frame it reads one token from the other side, whose words arrive as they
+are heard, and writes one of its own, either a word piece or silence. A factored output head separates \emph{when}
+to speak from \emph{what} to say. The model is trained on \textbf{4,237 synthetic conversations (65.8\,h)} written
+from a registry of \textbf{397 turn-taking cases}, spoken with TTS and force-aligned so that every word has a time,
+plus 1,000 synthetic collisions; no action in the data depends on words the speaker could not yet have heard.
+Every conversation is trained from both sides, so one checkpoint plays the assistant or the user, and two copies
+can talk to each other in \textbf{self-play}. Told to speak first, the model starts within 1\,s in 99--100\% of
+held-out openings; told to wait, it never does. In self-play it settles simultaneous starts with spoken backoffs and
+follows spoken timing rules. Because its input and output are token streams on a speech-rate clock, it is designed
+as the backbone of an \textbf{open-source full-duplex speech-to-speech model}. We release the weights and both
+datasets.
+\end{abstractbox}
+
+\vspace{0.3cm}
+\begingroup %
+\input{figures/fig_teaser}
+\vspace{-0.25cm}
+\captionof{figure}{\textbf{\model at a glance.} (a)~In every 80\,ms frame the model reads the other side's token and its
+own previous token, and a small head decides \emph{when} to speak before the LLM's own head picks \emph{what} to say.
+(b)~Two copies of the checkpoint talk to each other, one with the assistant's prompt and one with the user's, each
+hearing the other's words 160\,ms after they are written. Both sides start before the other has finished; the
+assistant declines a request it cannot carry out and notices when it has talked over the user (\cref{tr:m04176}).}
+\label{fig:teaser}
+\par\endgroup
+
+\vspace*{\stretch{2}}
+
+\newpage
+{\hypersetup{linkcolor=ink}
+\setcounter{tocdepth}{2}
+\begingroup\small
+\tableofcontents
+\endgroup}
+\vspace{0.6cm}
+\input{figures/fig_frames}
+
+\newpage
+\input{sections/intro}
+\input{sections/model}
+\input{sections/data}
+\input{sections/training}
+\input{sections/results}
+\input{sections/examples}
+\input{sections/backbone}
+\input{sections/release}
+\input{sections/limitations}
+\input{sections/conclusion}
+
+\bibliographystyle{plainnat}
+{\small\bibliography{refs}}
+
+\newpage
+\appendix
+\crefalias{section}{appendix}
+\input{sections/appendix}
+
+\end{document}

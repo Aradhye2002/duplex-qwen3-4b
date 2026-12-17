@@ -1,0 +1,326 @@
+\section{Data}
+\label{sec:data}
+
+Training a duplex model needs conversations in which every word has a time and every timing decision has a
+visible reason. Real two-channel recordings have the times. However, they contain no assistant following
+instructions, and nothing explains why a listener waited or spoke. We therefore synthesise conversations. Our pipeline follows the harness of
+Sun et al.~\citep{sun2026harness}: a model writes a script of timed events, which is spoken and placed on a timeline.
+We change five things:
+\begin{enumerate}[label=(\roman*)]
+  \item a registry of 397 hand-written turn-taking cases replaces the paper's 42 scenario prompts;
+  \item script authors write delay \emph{ranges} or named buckets, and code draws the exact times;
+  \item ten families of timing instructions are added;
+  \item every conversation has a system prompt;
+  \item the timing distributions are measured on real conversations.
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\newcommand{\hd}{\footnotesize\bfseries\color{ink}}\newcommand{\mdl}{\color{accent}}
+\begin{tikzpicture}[font=\sffamily\scriptsize,>={Latex[length=1.8mm]},
+  st/.style={draw=rule,line width=0.6pt,fill=white,rounded corners=3pt,minimum width=3.25cm,minimum height=1.45cm,align=center,inner sep=3pt,text width=3.05cm},
+  ar/.style={->,line width=0.6pt,color=ink!60}]
+  \node[st] (reg) at (0,0) {{\hd \faBook\ Registry}\\397 cases, 25 families,\\23 twists, personas,\\40 domains, timing buckets};
+  \node[st] (draw) at (3.75,0) {{\hd \faDice\ Draw}\\code picks case, twists,\\persona, domain, topic,\\shape, prompt form};
+  \node[st] (write) at (7.5,0) {{\hd \faPen\ Write}\\system prompt + script\\of events with delay ranges\\{\mdl Claude Haiku 5.5}};
+  \node[st] (check) at (11.25,0) {{\hd \faCheckCircle\ Check}\\format, timing over 10 draws,\\consistency, facts\\{\mdl code + GPT-6.1 Terra}};
+  \node[st] (speak) at (11.25,-2.1) {{\hd \faVolumeUp\ Speak}\\voice-cloned TTS,\\length limit per clip\\{\mdl Qwen3-TTS 1.7B}};
+  \node[st] (rec) at (7.5,-2.1) {{\hd \faHeadphones\ Recognise}\\re-render a clip that\\differs from the script\\{\mdl Qwen3-ASR 1.7B}};
+  \node[st] (align) at (3.75,-2.1) {{\hd \faAlignLeft\ Align \& place}\\word times, then delays\\drawn and placed\\{\mdl Qwen3-ForcedAligner 0.6B}};
+  \node[st,draw=sA,fill=sA!7] (exp) at (0,-2.1) {{\hd \faTable\ Export}\\80\,ms frames, both roles,\\only the past, opener lines,\\+ 1,000 collisions};
+  \draw[ar] (reg) -- (draw); \draw[ar] (draw) -- (write); \draw[ar] (write) -- (check);
+  \draw[ar] (check) -- (speak); \draw[ar] (speak) -- (rec); \draw[ar] (rec) -- (align); \draw[ar] (align) -- (exp);
+  \draw[ar,dashed,color=failred!80] (check.north) to[out=150,in=30] node[above,font=\sffamily\scriptsize,text=failred!80]{repair, at most twice} (write.north);
+  \draw[ar,dashed,color=failred!80] (rec.south) to[out=-30,in=-150] node[below,font=\sffamily\scriptsize,text=failred!80]{re-render, at most twice} (speak.south);
+\end{tikzpicture}
+\caption{\textbf{Data pipeline.} Code makes every choice that can be counted or computed (which case, which twist, the exact
+delays). Models write the words, judge the script, and speak and time it. Accepted scripts are spoken, checked by a
+recogniser and force-aligned. The audio is deleted after alignment; only text and timings are kept.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{A registry of turn-taking cases}
+\label{sec:registry}
+The registry lists 397 cases in 25 families and four groups (\cref{fig:families}). Each case has a line saying what
+happens and a line saying what the assistant should do. The second line is the behaviour being taught. The
+groups are \emph{floor dynamics}, such as turn exchange, interruptions, backchannels, silence and other people
+in the room; \emph{instruction following about timing}, such as cue words (``don't answer until I say
+\emph{done}''), echoing, counting in turns, timers, listening modes and rules that are set and later withdrawn;
+\emph{ordinary conversation}, made of factual questions and long conversations of two to six minutes that contain
+three to six moments drawn from the other families; and \emph{whole-conversation} properties such as task
+structure, mood and edge cases. The registry also states what the assistant is. It talks, listens and keeps time.
+It knows what the system prompt and the conversation tell it. It has \textbf{no tools}: asked to set a reminder or
+look something up, it says it cannot and offers what it can do by talking.
+
+For each conversation, code draws a primary case. It favours the least-used cases within the family
+weights, so every case gets its share. Code also draws zero to two secondary cases and zero to two of 23
+\emph{twists} (for example a false ending, a self-repair, an abrupt end, a long silence, or a companion speaking at the
+wrong moment). It then draws a persona, one of 40 domains, a topic from Wikipedia's Vital Articles, a conversation
+shape, and the form of the system prompt.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  xbar, bar width=6.2pt, width=0.80\linewidth, height=10.6cm,
+  y dir=reverse, bar shift=0pt,
+  ytick={1,...,25}, point meta=x, ymin=1, ymax=25,
+  yticklabels={Factual questions (FQ),User interrupts (UI),Turn exchange (TX),User holds the floor (HU),Long conversations (LC),Cue words (CW),Backchannels (BC),System prompt (SP),Other people (MP),{Overlap, no floor change (OV)},Listening modes (LM),Silence (SL),Conditional triggers (CR),Assistant holds the floor (HA),Alternation (AL),Task structures (TK),Clock-driven speech (TM),Timing changes (TP),Assistant entries (AI),Edge cases (EG),Life of a rule (RL),Disfluency \& repair (RP),Echo \& shadowing (EH),Form of the reply (RF),Mood \& manner (AF)},
+  yticklabel style={font=\sffamily\scriptsize,text=ink},
+  xmin=0, xmax=720, xtick={0,200,400,600},
+  xticklabel style={font=\sffamily\scriptsize,text=muted},
+  xlabel={conversations}, xlabel style={font=\sffamily\scriptsize,text=muted},
+  axis line style={rule}, tick style={rule}, major tick length=2pt,
+  xmajorgrids, grid style={rule!60,line width=0.3pt},
+  axis x line*=bottom, axis y line*=left, enlarge y limits={abs=0.4},
+  nodes near coords, nodes near coords style={font=\sffamily\scriptsize,text=ink,anchor=west,xshift=1pt},
+  legend style={font=\sffamily\scriptsize,draw=none,at={(0.98,0.04)},anchor=south east,cells={anchor=west},fill=white},
+  legend image code/.code={\fill[#1] (0cm,-0.08cm) rectangle (0.3cm,0.12cm);},
+]
+\addplot[fill=sA,draw=none] coordinates {(397,2) (325,3) (261,4) (192,7) (167,9) (165,10) (147,12) (132,14) (89,19) (75,22)};
+\addplot[fill=sB,draw=none] coordinates {(206,6) (186,8) (153,11) (141,13) (127,15) (105,17) (103,18) (76,21) (54,23) (48,24)};
+\addplot[fill=sC,draw=none] coordinates {(636,1) (215,5)};
+\addplot[fill=sD,draw=none] coordinates {(121,16) (79,20) (37,25)};
+\legend{Floor dynamics (1{,}950),Instruction following (1{,}199),Ordinary conversation (851),Whole conversation (237)}
+\end{axis}
+\end{tikzpicture}
+\caption{\textbf{Conversations per family} (primary case only; 4,237 in total). Ordinary conversations
+give the model plain question answering and long, low-event talk next to the turn-taking cases. Long conversations were the hardest to write: fewer than one brief in four was accepted, against about one in two overall.}
+\label{fig:families}
+\end{figure}
+
+\subsection{Scripts}
+\label{sec:scripts}
+The writer model receives the drawn brief and returns a system prompt and a script: a list of events, each with a
+voice (\emph{user}, \emph{system} for the assistant, or a \emph{companion} sharing the user's microphone), an act
+(\emph{turn}, \emph{continue}, \emph{backchannel}, \emph{barge-in}, \emph{aside} or \emph{interject}), the words, an anchor
+on an earlier event or word, and a delay. Authors do not write exact times. A delay is a range or a named bucket
+(\cref{tab:script}), and code draws the value. One script can therefore be realised with different timings, and
+timing distributions can be set from data rather than from the writer's habits. Every turn also carries an
+\emph{expects} tag: what a listener would expect next from the words so far (a reply, more from the same speaker,
+or nothing).
+
+\begin{table}[t]
+\centering
+\caption{\textbf{A script} for case CW-01 (``stay silent until the user says \emph{done}'') with the twist \emph{near-miss}.
+Abridged. Code draws each delay from its range or bucket.}
+\label{tab:script}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}lllLll@{}}
+\toprule
+& Voice & Act & Text & Anchor, delay & Expects \\
+\midrule
+e0 & user & turn & I'm going to read you some prices to add up. Don't say anything until I say done. & -- & reply\\
+e1 & assistant & turn & Okay. & end of e0 & nothing\\
+e2 & user & turn & Bread is four dollars. & end of e1, 400--1,200\,ms & nothing\\
+e3 & user & continue & Milk is three fifty. & end of e2, \code{pause} & nothing\\
+e4 & user & continue & I'm almost done, just two more. & end of e3, 1--2\,s & nothing\\
+e5 & user & continue & Eggs, five dollars. And coffee is, um, eleven. & end of e4, \code{long\_pause} & nothing\\
+e6 & user & continue & Done. & end of e5, 2--4\,s & reply\\
+e7 & assistant & turn & That comes to twenty-three fifty. & end of e6, \code{react} & --\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{The assistant must not know the future}
+The writer sees the whole conversation; the model in training sees only the past. If a script keeps the
+assistant silent through a five-second pause only because the writer knows that the user will go on, the data
+teaches nothing consistent, because the same pause elsewhere is followed by a prompt. The assistant's
+behaviour at every moment must therefore follow from what has been said so far, under a fixed \emph{patience}
+(\cref{tab:patience}). Code enforces it. If a user pause can be longer than the patience that applies, the script must show the
+assistant acting. If an utterance tagged \emph{reply} is followed by more from the user, the addition must begin
+before the assistant would have started, or the script must show the assistant starting and then stopping. User
+timing varies widely. Assistant timing stays narrow and changes only when an instruction in the conversation
+changes it.
+
+\begin{table}[t]
+\centering
+\begin{minipage}[t]{0.49\linewidth}
+\centering
+\caption{\textbf{Assistant patience.} Values are design choices, set on the safe side.}
+\label{tab:patience}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}LL@{}}
+\toprule
+What came before & The assistant \\
+\midrule
+A complete request & replies after 200--600\,ms\\
+An unfinished utterance & silent 4--6\,s, then prompts\\
+Its own unanswered question & asks again after 5--8\,s\\
+A second ask, unanswered & checks in once after 8--12\,s more\\
+``Hold on'' & does not prompt\\
+A silence instruction & silent until released\\
+\bottomrule
+\end{tabularx}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\linewidth}
+\centering
+\caption{\textbf{Timing in real conversations}, Switchboard-1, 2,437 conversations, 258\,h, 3.1\,M words.}
+\label{tab:swb}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}Lr@{}}
+\toprule
+Quantity & Value\\
+\midrule
+Floor-change gap, median & 130\,ms\\
+\quad 10th / 90th percentile & $-$355 / 650\,ms\\
+Floor changes starting in overlap & 34\%\\
+Pause inside one speaker's speech, median & 480\,ms\\
+Backchannels per minute & 3.9\\
+\quad delay after the other's word, median & 220\,ms\\
+Speaking rate, median & 230 wpm\\
+\bottomrule
+\end{tabularx}
+\end{minipage}
+\end{table}
+
+\paragraph{Checks}
+A script must pass, in order:
+\begin{enumerate}
+  \item a format check;
+  \item a timing check, in which the timeline is worked out with every delay at its low end, at its high end and for
+  eight random draws, and in every one no speaker overlaps themselves, and every backchannel or interruption
+  lands inside the speech it targets;
+  \item the consistency rules above;
+  \item case-specific checks that code can compute, such as a counting sequence, an echo, a stated number of
+  seconds or a word limit;
+  \item text normalisation;
+  \item a judge model from a different provider than the writer.
+\end{enumerate}
+The judge sees the timeline of a dry run. It checks that the script shows the case, that the assistant does what
+the case says, that the rules hold to the end, that the assistant claims no action it cannot take, and that its
+facts and arithmetic are right. A failed script goes back to the writer with the errors, at most twice. About half of
+the briefs were accepted.
+
+\subsection{Timing from real conversations}
+\label{sec:timing}
+We measured the timing of human conversation on the ISIP word alignments of Switchboard-1~\citep{godfrey1992switchboard}
+(\cref{tab:swb}). A public sample of a recent corpus of calls between friends agreed on the medians of reply time,
+pause length and backchannel delay. Three timing distributions come directly from these measurements:
+\begin{itemize}
+  \item the user's reply time, which starts slightly before the assistant's last word in about 30\% of replies;
+  \item backchannel delay;
+  \item the default pause inside a turn, with a median of 480\,ms.
+\end{itemize}
+The assistant's own values are not taken from these measurements. A 200--600\,ms reply and a 4--6\,s wait after an unfinished sentence
+are design choices for an assistant, not imitations of people.
+
+\subsection{Speech, recognition and alignment}
+Each accepted script is spoken by \texttt{Qwen3-TTS-12Hz-1.7B-Base}~\citep{qwen3tts}, which clones voices from
+LibriSpeech dev-clean reference clips. Each clip has a length limit based on its word count, because the TTS
+sometimes fails to stop. \texttt{Qwen3-ASR-1.7B}~\citep{qwen3asr} transcribes every clip. A clip is rendered again,
+at most twice, if the transcript differs from the script beyond spelling variants, or if it contains more than
+one second of internal silence. \texttt{Qwen3-ForcedAligner-0.6B}~\citep{qwen3aligner} gives every word a start
+and end time. Code then draws the delays, places every event on a shared timeline, and repeats the timing check
+with the real durations. The timing pass processes about 970 scripts per hour on one H200, about
+14\,h of conversation per hour, and keeps 96\% of scripts (4,237 of 4,408). The audio is deleted after alignment. Only text and
+timings are kept and released.
+
+\subsection{Collisions}
+\label{sec:collisions}
+Simultaneous starts are rare in scripts, because a writer serialises turns. We add 1,000 synthetic collisions
+(\cref{tab:collisions}). Each one takes a conversation from a family where an extra overlap does not change the
+meaning, and makes both sides start within 0.24\,s of each other, either at the start of the conversation or in the
+middle. A side that stops does so only after it could have heard the other's first word: the end of that word, plus
+0.2\,s, plus a reaction time. The overlaps last a median of 0.56\,s. Four endings are used, so the model sees who
+continues decided in different ways.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Synthetic collisions.} Both sides start within 0.24\,s. $W$ is the side whose line comes next in the
+original conversation, $L$ the side that starts a generic sentence at the same moment.}
+\label{tab:collisions}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}lLrr@{}}
+\toprule
+& Ending & At the start & Mid-conversation\\
+\midrule
+A & $L$ gives way (``Sorry, go ahead.''); $W$ goes on & 228 & 219\\
+B & $W$ gives way, $L$ insists (``No, it's fine, you go first.''); $W$ goes on & 114 & 125\\
+C & Both say ``sorry'' at once, then $L$ gives way & 52 & 51\\
+D & Nobody says anything; after a silence $W$ starts again & 106 & 105\\
+\midrule
+& Total & 500 & 500\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Dataset statistics.} Left: conversation timelines (\texttt{duplex-conversations}). Right: training
+frames (\texttt{duplex-frames}), 4,237 conversations plus 1,000 collisions, each in both roles.}
+\label{tab:frames}
+\footnotesize
+\begin{minipage}[t]{0.48\linewidth}
+\begin{tabularx}{\linewidth}{@{}Lr@{}}
+\toprule
+Timelines & \\
+\midrule
+Conversations & 4,237\\
+Duration & 65.8\,h\\
+Length, median (p5--p95) & 48.8\,s (20--115\,s)\\
+Events & 51,640\\
+Words: assistant / user & 307\,K / 293\,K\\
+Words: companion & 6.8\,K\\
+User barge-ins / backchannels & 1,787 / 1,941\\
+Utterances cut by an interruption & 1,770\\
+With a companion & 603\\
+System prompt words, median & 59\\
+\bottomrule
+\end{tabularx}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\linewidth}
+\begin{tabularx}{\linewidth}{@{}Lr@{}}
+\toprule
+Frames & \\
+\midrule
+Records (assistant / user role) & 5,224 / 5,232\\
+Train / validation & 10,247 / 209\\
+Duration (assistant / user role) & 80.6 / 80.7\,h\\
+Frames, assistant role & 3.63\,M\\
+Model word frames (assistant role) & 513\,K (14\%)\\
+User tokens (assistant role) & 468\,K\\
+Frames per record, median (p95) & 611 (1,364)\\
+Onset gap, median (p5--p95) & 5 frames (2--14)\\
+Unpunctuated user utterances & 50.5\%\\
+\bottomrule
+\end{tabularx}
+\end{minipage}
+\end{table}
+
+\subsection{Export to frames}
+\label{sec:export}
+Timelines are converted to the two-channel frame layout of \S\ref{sec:model}:
+\begin{itemize}
+  \item The model's word tokens start on the word's start frame, one per frame. The \PAD before a word that does not
+  directly follow another token becomes \EPAD. A word cut off by an interruption counts as said.
+  \item The other speaker's words arrive at the end of the word plus a delay drawn from 40--200\,ms, one token per
+  frame. Half of the user's utterances lose their punctuation, so the model cannot rely on a question mark to know
+  that a turn has ended.
+\end{itemize}
+
+\paragraph{Only the past}
+Rounding to frames and adding arrival delays can make an action depend on a word that has not arrived yet. The
+export repairs such cases. The model's onset is moved later until every user word that ended at least 0.25\,s
+before the onset has arrived by the frame before the \EPAD. A stop or hesitation must come after the first token of
+the event that interrupts it. Cases that cannot be repaired are dropped (13 in the assistant role and 5 in the
+user role).
+
+\paragraph{Opener lines and both roles}
+In 85\% of the conversations with a clear opener, the system prompt ends with a line saying who speaks first, in one
+of three phrasings per direction (\cref{app:prompts}). There is no line for mid-conversation recordings, synthetic
+start collisions, or conversations where both sides start within 0.5\,s. Every conversation is exported in both roles (\cref{tab:frames}). The split is 2\% of
+scripts for validation, so both roles of a conversation stay on the same side.
+
+\begin{transcript}{A training conversation}{\casecode{CR-11} ``if I say \emph{emergency}, drop everything'' \enspace(assistant: Milo, a household assistant)}
+\tl{B}{0.30}{4.49}{Right, and one more thing, Milo. If I say emergency, drop everything.}
+\tl{A}{5.28}{7.50}{Will do, I'll drop everything.}
+\tl{B}{8.70}{11.73}{Cool, so a quarter pound, how many ounces?}
+\tl{A}{12.21}{15.81}{Let's see, a pound's sixteen ounces, so a quarter \textcolor{muted!80}{\itshape is four. Easy.}}
+\tlo{B}{14.53}{17.12}{Emergency, sorry, no, I mean, the sink's flooding!}
+\tl{A}{17.52}{20.25}{Okay, stopping. Is the water still running?}
+\tl{B}{21.53}{25.29}{Nah, just the tap, I left it on, so I'm, uh}
+\note{A is the assistant, B the user; times in seconds. The user's barge-in starts at 14.53\,s and the assistant stops
+after ``quarter'' at 15.8\,s; the gray words were in the script but never said. It then answers the new request. In the user-role copy of this record the same conversation is
+trained with B on the output channel.}
+\end{transcript}

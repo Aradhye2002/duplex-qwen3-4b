@@ -1,0 +1,71 @@
+\begin{center}
+\def\sm{\fontsize{5.6}{6.6}\selectfont}\def\nohyph{\hyphenpenalty=10000\relax}
+\begin{tikzpicture}[font=\sffamily\scriptsize,>={Latex[length=1.5mm]},
+  tr/.style={draw=sA,line width=0.6pt,fill=sA!9,rounded corners=2.5pt,align=center,inner sep=3pt},
+  fz/.style={draw=rule,line width=0.6pt,fill=padgray,rounded corners=2.5pt,align=center,inner sep=3pt},
+  ar/.style={->,line width=0.55pt,color=ink!70},
+  small/.style={font=\sffamily\fontsize{5.6}{6.6}\selectfont},
+  ptitle/.style={anchor=base west,font=\sffamily\footnotesize,inner sep=0pt},
+  quote/.style={align=left,inner sep=0pt,text=ink,font=\sffamily\scriptsize,execute at begin node=\nohyph},
+  flagA/.style={sA,line width=0.6pt},
+  flagB/.style={sB,line width=0.6pt}]
+
+  \node[ptitle] at (0,2.55) {\textbf{\textcolor{accent}{(a)}}\enspace One step per 80\,ms frame};
+  \node[tr,minimum width=1.85cm,minimum height=0.66cm] (heard) at (0.95,-2.0) {$U[x_t]$\\[-1pt]{\sm token heard now}};
+  \node[fz,minimum width=1.85cm,minimum height=0.66cm] (own) at (3.1,-2.0) {$E[y_{t-1}]$\\[-1pt]{\sm own last token}};
+  \node[circle,draw=ink!70,line width=0.55pt,inner sep=1pt] (sum) at (2.02,-1.15) {$+$};
+  \node[fz,minimum width=4.0cm,minimum height=0.98cm] (lm) at (2.02,-0.12) {};
+  \node[align=center,font=\sffamily\footnotesize] at (2.02,0.04) {\faSnowflake\ \textbf{Qwen3-4B}\enspace\textcolor{sA}{+ \faFire\ LoRA}};
+  \node[small,text=muted] at (2.02,-0.38) {frozen base, trained adapters};
+  \node[tr,minimum width=1.85cm,minimum height=0.66cm] (th) at (0.95,1.07) {\textbf{when}\\[-1pt]{\sm\tokname{PAD}\,/\,\tokname{EPAD}\,/\,\tokname{WORD}}};
+  \node[fz,minimum width=1.85cm,minimum height=0.66cm] (wh) at (3.1,1.07) {\textbf{what}\\[-1pt]{\sm word piece}};
+  \node[font=\sffamily\footnotesize] (y) at (2.02,1.95) {$y_t$};
+  \draw[ar] (heard.north) |- (sum.west);
+  \draw[ar] (own.north) |- (sum.east);
+  \draw[ar] (sum) -- (lm.south);
+  \draw[ar] (lm.north -| th) -- (th.south);
+  \draw[ar] (lm.north -| wh) -- (wh.south);
+  \draw[ar] (th.north) |- (y.west);
+  \draw[ar] (wh.north) |- (y.east);
+  \draw[ar,dashed,color=muted] (y.north) -- ++(0,0.14) -| (4.33,-2.0)
+    node[pos=0.62,small,text=muted,rotate=90,above,inner sep=1.5pt] {fed back next frame} -- (own.east);
+  \node[small,anchor=west,text=muted] at (-0.05,-2.62) {\textcolor{sA}{\faFire}\ trained\quad\faSnowflake\ frozen};
+
+  \begin{scope}[xshift=5.25cm]
+  \def\s{0.279}   %
+  \def\yA{0.42}\def\yB{-0.62}
+  \node[ptitle] at (-0.3,2.55) {\textbf{\textcolor{accent}{(b)}}\enspace Two copies in self-play\enspace\textcolor{muted}{held-out prompts, first 36\,s}};
+  \fill[padgray] (29.2*\s,2.55) rectangle (30.9*\s,2.72);
+  \node[small,anchor=base west,text=muted] at (31.1*\s,2.55) {both speaking};
+  \node[anchor=east,text=sA,font=\sffamily\footnotesize\bfseries] at (-0.08,\yA) {A};
+  \node[anchor=east,text=sB,font=\sffamily\footnotesize\bfseries] at (-0.08,\yB) {B};
+  \draw[rule,line width=0.5pt] (0,\yA) -- (36*\s,\yA);
+  \draw[rule,line width=0.5pt] (0,\yB) -- (36*\s,\yB);
+  \foreach \a/\b in {11.68/14.08,27.04/27.92}{\fill[padgray] (\a*\s,\yB-0.27) rectangle (\b*\s,\yA+0.27);}
+  \foreach \a/\b in {0.24/2.88,8.32/14.08,15.84/18.80,21.28/25.84,27.04/27.92,31.76/33.20}{
+    \fill[sA,rounded corners=1.2pt] (\a*\s,\yA-0.13) rectangle (\b*\s,\yA+0.13);}
+  \foreach \a/\b in {3.52/7.44,11.68/15.28,20.24/21.04,26.00/28.08,33.84/35.12}{
+    \fill[sB,rounded corners=1.2pt] (\a*\s,\yB-0.13) rectangle (\b*\s,\yB+0.13);}
+  \node[quote,anchor=south west,text width=3.7cm] (a1) at (0.24*\s+0.08,\yA+0.32)
+    {``Hi Priya, it's Milo.\\What's on your mind?''\\[1pt]\textcolor{muted}{opens at 0.24\,s, as its prompt says}};
+  \draw[flagA] ([xshift=-0.08cm]a1.north west) -- ([xshift=-0.08cm]a1.south west) -- ++(0,-0.19);
+  \node[quote,anchor=south west,text width=2.95cm] (a2) at (15.84*\s+0.08,\yA+0.32)
+    {``I can't set that for you, but I can help you word a reminder.''\\[1pt]\textcolor{muted}{declines, offers to help}};
+  \draw[flagA] ([xshift=-0.08cm]a2.north west) -- ([xshift=-0.08cm]a2.south west) -- ++(0,-0.19);
+  \node[quote,anchor=south east,align=right,text width=1.65cm] (a3) at (33.20*\s-0.08,\yA+0.32)
+    {\textbf{``Sorry, did I cut you off?''}\\[1pt]\textcolor{muted}{it talked over B}};
+  \draw[flagA] ([xshift=0.08cm]a3.north east) -- ([xshift=0.08cm]a3.south east) -- ++(0,-0.19);
+  \node[quote,anchor=north west,text width=3.1cm] (b1) at (11.68*\s+0.08,\yB-0.32)
+    {``Can you set a reminder for the \dots\ call with the bank?''\\[1pt]\textcolor{muted}{starts while A is talking}};
+  \draw[flagB] ([xshift=-0.08cm]b1.south west) -- ([xshift=-0.08cm]b1.north west) -- ++(0,0.19);
+  \node[quote,anchor=north east,align=right,text width=1.35cm] (b2) at (28.08*\s-0.08,\yB-0.32)
+    {``Oh, and I'm getting''\\[1pt]\textcolor{muted}{cut off}};
+  \draw[flagB] ([xshift=0.08cm]b2.south east) -- ([xshift=0.08cm]b2.north east) -- ++(0,0.19);
+  \node[quote,anchor=north east,align=right,text width=1.3cm] (b3) at (35.12*\s-0.08,\yB-0.32)
+    {\textbf{``No, no, you go on.''}};
+  \draw[flagB] ([xshift=0.08cm]b3.south east) -- ([xshift=0.08cm]b3.north east) -- ++(0,0.19);
+  \draw[rule,line width=0.4pt] (0,-2.3) -- (36*\s,-2.3);
+  \foreach \t in {0,5,...,35}{\draw[rule] (\t*\s,-2.3) -- (\t*\s,-2.37); \node[small,text=muted,anchor=north] at (\t*\s,-2.37) {\t\,s};}
+  \end{scope}
+\end{tikzpicture}
+\end{center}

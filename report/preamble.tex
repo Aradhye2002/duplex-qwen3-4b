@@ -1,0 +1,143 @@
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[letterpaper,top=1in,bottom=1in,left=1.15in,right=1.15in,headheight=19pt]{geometry}
+\usepackage{libertinus}            %
+\edef\bodyrmfamily{\rmdefault}
+\usepackage[scale=0.88]{inter}     %
+\renewcommand{\rmdefault}{\bodyrmfamily}
+\renewcommand{\familydefault}{\rmdefault}
+\usepackage[varqu,scaled=0.92]{zi4}%
+\usepackage[final,kerning=true]{microtype}
+\SetExtraKerning[unit=1em]{encoding=T1,family={Inter-TLF,Inter-LF}}{- = {-90,-90}}
+\usepackage{amsmath}
+\usepackage{libertinust1math}  %
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,multirow,array,makecell}
+\usepackage{float}
+\usepackage{flafter}           %
+\usepackage{placeins}          %
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[font=small,labelfont={bf,sf},labelsep=period,skip=6pt,singlelinecheck=false]{caption}
+\usepackage{subcaption}
+\usepackage{fontawesome5}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,shapes.misc,decorations.pathreplacing}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\pgfplotsset{/pgf/number format/assume math mode=true,
+  xticklabel={\pgfmathprintnumber{\tick}},yticklabel={\pgfmathprintnumber{\tick}}}
+\usepgfplotslibrary{groupplots}
+\usepackage[numbers,sort&compress]{natbib}
+\setlength{\bibsep}{3pt plus 1pt}
+\usepackage{xspace}
+\usepackage{relsize}
+\usepackage{siunitx}
+\sisetup{group-separator={,},group-minimum-digits=4}
+\usepackage[hidelinks]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+
+\definecolor{accent}{HTML}{1B64BE}    %
+\definecolor{ink}{HTML}{191919}
+\definecolor{muted}{HTML}{666666}
+\definecolor{rule}{HTML}{D4D4D4}
+\definecolor{tint}{HTML}{F3F7FC}
+\definecolor{sA}{HTML}{257DE0}        %
+\definecolor{sB}{HTML}{F47230}        %
+\definecolor{sC}{HTML}{00B894}        %
+\definecolor{sD}{HTML}{F2A600}        %
+\definecolor{padgray}{HTML}{EFEFEF}
+\definecolor{failred}{HTML}{C62828}
+
+\hypersetup{colorlinks=true,linkcolor=accent,citecolor=accent,urlcolor=accent,
+  pdftitle={Duplex-Qwen3-4B: A Full-Duplex Language Model That Listens While It Speaks},
+  pdfauthor={}}
+\pdfinfoomitdate=1 %
+\pdftrailerid{}
+
+\newcommand{\reportauthor}{Aradhye Agarwal}
+\newcommand{\modelrepo}{aradhye/duplex-qwen3-4b}
+\newcommand{\convrepo}{aradhye/duplex-conversations}
+\newcommand{\framesrepo}{aradhye/duplex-frames}
+\newcommand{\framesfile}{frames}
+
+\titleformat{\section}{\sffamily\Large\bfseries\color{ink}}{\color{accent}\thesection}{0.7em}{}
+\titleformat{\subsection}{\sffamily\large\bfseries\color{ink}}{\color{accent}\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\sffamily\normalsize\bfseries\color{ink}}{\thesubsubsection}{0.5em}{}
+\titleformat{\paragraph}[runin]{\sffamily\normalsize\bfseries\color{ink}}{}{0pt}{}[.]
+\titlespacing*{\section}{0pt}{1.6em plus 0.4em}{0.7em}
+\titlespacing*{\subsection}{0pt}{1.2em plus 0.3em}{0.5em}
+\titlespacing*{\paragraph}{0pt}{0.6em}{0.6em}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headruleskip}{1.5pt}
+\renewcommand{\headrule}{\nointerlineskip\hbox to\headwidth{\color{rule}\leaders\hrule height \headrulewidth\hfill}}
+\fancyhead[L]{\sffamily\footnotesize\color{muted}Duplex-Qwen3-4B Technical Report}
+\fancyhead[R]{\sffamily\footnotesize\color{muted}\nouppercase{\leftmark}}
+\fancyfoot[C]{\sffamily\footnotesize\color{muted}\thepage}
+\renewcommand{\sectionmark}[1]{\markboth{\thesection\quad #1}{}}
+\fancypagestyle{titlepage}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}
+  \fancyfoot[C]{\sffamily\footnotesize\color{muted}\thepage}}
+
+\setlist{itemsep=2pt,topsep=4pt,parsep=0pt,leftmargin=1.4em}
+\linespread{1.04}
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{5pt}
+\captionsetup[table]{position=top,skip=4pt}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{5}
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.5}
+\renewcommand{\textfraction}{0.12}
+\renewcommand{\floatpagefraction}{0.75}
+
+\newtcolorbox{abstractbox}{enhanced,colback=tint,colframe=tint,boxrule=0pt,arc=3pt,
+  left=14pt,right=14pt,top=10pt,bottom=10pt,
+  title={\sffamily\bfseries\small ABSTRACT},coltitle=accent,attach title to upper={\par\vspace{3pt}},
+  fontupper=\small}
+
+\newcommand{\stattile}[2]{%
+  \begin{tcolorbox}[enhanced,width=3.58cm,height=2.3cm,valign=top,colback=white,colframe=rule,
+    boxrule=0.6pt,arc=3pt,left=7pt,right=6pt,top=7pt,bottom=4pt,borderline north={2pt}{0pt}{accent}]
+    {\sffamily\fontsize{15}{17}\selectfont\bfseries\color{ink}#1}\par\vspace{4pt}
+    {\raggedright\sffamily\fontsize{7.6}{9.4}\selectfont\color{muted}#2\par}
+  \end{tcolorbox}}
+
+\newtcolorbox{takeaway}[1][Takeaway]{enhanced,colback=white,colframe=rule,boxrule=0.6pt,arc=2pt,
+  borderline west={2.5pt}{0pt}{accent},left=10pt,right=8pt,top=5pt,bottom=5pt,
+  fontupper=\small,before skip=8pt,after skip=8pt,
+  title={\sffamily\bfseries\footnotesize\MakeUppercase{#1}},coltitle=accent,colbacktitle=white,
+  attach title to upper={\enspace}}
+
+\newtcolorbox[auto counter,crefname={Example}{Examples}]{transcript}[3][]{enhanced,colback=white,colframe=rule,boxrule=0.6pt,arc=3pt,
+  left=8pt,right=8pt,top=4pt,bottom=4pt,before skip=6pt,after skip=8pt,
+  title={\sffamily\bfseries\small\textcolor{accent}{Example \thetcbcounter}\quad #2\hfill\mdseries\footnotesize\color{muted}#3},
+  colbacktitle=tint,coltitle=ink,toptitle=3pt,bottomtitle=3pt,fontupper=\small,
+  breakable,pad at break*=3pt,
+  title after break={\sffamily\bfseries\small\textcolor{accent}{Example \thetcbcounter}\quad\mdseries\footnotesize\color{muted}continued},
+  #1}
+
+\newcommand{\spk}[1]{\ifx A#1\textcolor{sA}{\sffamily\bfseries A}\else\textcolor{sB}{\sffamily\bfseries B}\fi}
+\newcommand{\tl}[4]{\noindent\makebox[5.6em][l]{\ttfamily\footnotesize\color{muted}#2--#3}\makebox[1.3em][l]{\spk{#1}}%
+  \parbox[t]{\dimexpr\linewidth-6.9em\relax}{\raggedright #4}\par\vskip 1pt\relax}
+\newcommand{\tlo}[4]{\tl{#1}{#2}{#3}{\colorbox{padgray}{\sffamily\scriptsize\color{muted}OVERLAP}\enspace #4}}
+\newcommand{\tlskip}[1]{\noindent\makebox[5.6em][l]{}{\footnotesize\itshape\color{muted}#1}\par\vskip 1pt\relax}
+\newcommand{\note}[1]{\par\unskip\nopagebreak\vspace{4pt}\leavevmode{\footnotesize\color{muted}\faInfoCircle\enspace #1}}
+
+\newcommand{\model}{Duplex-Qwen3-4B\xspace}
+\DeclareRobustCommand{\tokname}[1]{\ifmmode\text{\sffamily\upshape\smaller #1}\else{\sffamily\upshape\smaller #1}\fi}
+\newcommand{\PAD}{\tokname{PAD}\xspace}
+\newcommand{\EPAD}{\tokname{EPAD}\xspace}
+\newcommand{\START}{\tokname{START}\xspace}
+\newcommand{\WORD}{\tokname{WORD}\xspace}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\casecode}[1]{\textsf{\small #1}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}{>{\centering\arraybackslash}X}

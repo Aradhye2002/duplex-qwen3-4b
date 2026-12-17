@@ -1,0 +1,15 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+\model shows that the timing of a spoken conversation can be learned by an instruction-tuned LLM as a text-level
+problem. Two token channels on an 80\,ms clock, a factored head that separates when to speak from what to say, and
+data in which no action depends on words not yet heard are enough to make one 4B checkpoint follow opener
+instructions, play both sides of a call, resolve the collisions it causes in self-play, and follow spoken timing
+rules. The data pipeline makes the timing a matter of design: each case states what the assistant should do, and
+code places every word in time.
+
+The model is built to be the conversational core of an open full-duplex speech-to-speech system. The natural next
+steps are a speech encoder in place of the user table, an audio decoder driven by the model's time-aligned text,
+training on real conversational speech, and evaluation with people and with speech benchmarks. We release the
+weights and both datasets so that others can build on the core, voice the conversations again, and generate new
+ones in self-play.

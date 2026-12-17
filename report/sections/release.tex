@@ -1,0 +1,89 @@
+\section{Release}
+\label{sec:release}
+
+We release the checkpoint described in this report and both datasets on the Hugging Face Hub (\cref{tab:release}).
+No audio is released: the speech used to time the conversations was deleted after alignment (\S\ref{sec:data}), and
+only text with word times is kept. The model and the inference script are released under Apache~2.0, the license
+of the base model, and both datasets under CC~BY~4.0.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Released artefacts.} Sizes are on-disk sizes of the files in each repository.}
+\label{tab:release}
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}p{3.55cm}Lr@{}}
+\toprule
+Repository / file & Contents & Size\\
+\midrule
+\multicolumn{3}{@{}l}{\faCube\enspace\textbf{\href{https://huggingface.co/\modelrepo}{\texttt{\modelrepo}}}\quad\textcolor{muted}{model}}\\
+\quad\code{adapter/} & LoRA adapters ($r{=}64$, $\alpha{=}128$, PEFT format, fp32) & 528.6\,MB\\
+\quad\code{duplex.pt} & user table $U$, special inputs, user pad and type head (\cref{tab:state}) & 1.56\,GB\\
+\quad\code{config.json} & base model id, frame format and training settings & --\\
+\quad\code{metrics.jsonl} & training and validation log (\cref{fig:curves}) & --\\
+\quad\code{inference.py} & frame loop with self-play and replay modes, printing a timed transcript & --\\
+\addlinespace[3pt]
+\multicolumn{3}{@{}l}{\faDatabase\enspace\textbf{\href{https://huggingface.co/datasets/\convrepo}{\texttt{\convrepo}}}\quad\textcolor{muted}{dataset}}\\
+\quad\code{data/timelines/} & 4,237 conversations in 30 files: case, brief, system prompt, writer and judge records,
+and every event with the start and end time of each word & 50.4\,MB\\
+\quad\code{data/collisions.jsonl} & 1,000 synthetic collisions in the same format, with the collision parameters & 11.1\,MB\\
+\quad\code{data/dropped.jsonl} & the 171 scripts dropped during speech and alignment, with the reason & --\\
+\addlinespace[3pt]
+\multicolumn{3}{@{}l}{\faTable\enspace\textbf{\href{https://huggingface.co/datasets/\framesrepo}{\texttt{\framesrepo}}}\quad\textcolor{muted}{dataset}}\\
+\quad\code{data/\framesfile.jsonl} & 10,456 training records (5,224 assistant role, 5,232 user role): system prompt,
+opener line, and both channels as Qwen3 token ids per 80\,ms frame & 84.6\,MB\\
+\quad\code{\framesfile.report.json} & export settings and per-role counts (\cref{tab:frames}) & --\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Model} The repository holds only the trained weights. The base model is
+\texttt{Qwen/Qwen3-4B-Instruct-2507}, loaded in bfloat16, with the adapters applied on top. \code{duplex.pt} is a
+PyTorch state dict with the new parameters of \cref{tab:params}; \cref{tab:state} lists its keys. Running the model takes three steps.
+\begin{enumerate}
+  \item Feed the ChatML prefix: the system turn (omitted when the prompt is empty), then
+  \texttt{<|im\_start|>assistant\textbackslash n}. On these positions only the model channel carries tokens.
+  \item For every 80\,ms frame, form $\mathbf{e}_t$ by \cref{eq:input}. The model channel uses rows 0, 1 and 2 of
+  \code{agent\_special} for \PAD, \EPAD and \START, and $E$ for words. The input channel uses \code{user\_table}, or
+  \code{user\_pad} on frames with no new token. Frame 0 has \START on the model channel.
+  \item Apply the factored head of \cref{eq:head} to the last hidden state, with the \EPAD grammar of
+  \S\ref{sec:decoding}. Sample the type at temperature 1 and take the word greedily.
+\end{enumerate}
+Self-play runs two such loops and feeds each one's tokens into the other's input channel two frames later.
+The script \code{inference.py} in the model repository implements these steps, for self-play and for replaying a
+recorded conversation with the model on one side.
+
+\begin{table}[h]
+\centering
+\caption{\textbf{Contents of \code{duplex.pt}.} $d{=}2{,}560$, $|\mathcal{V}|{=}151{,}936$.}
+\label{tab:state}
+\footnotesize
+\begin{tabular}{@{}lll@{}}
+\toprule
+Key & Shape & Role\\
+\midrule
+\code{agent\_special.weight} & $3\times d$ & \PAD, \EPAD, \START on the model channel\\
+\code{user\_table.weight} & $|\mathcal{V}|\times d$ & the other speaker's tokens ($U$)\\
+\code{user\_pad} & $d$ & input-channel frames with no new token\\
+\code{type\_head.weight}, \code{type\_head.bias} & $3\times d$, $3$ & logits for \PAD, \EPAD, \WORD, in that order\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Conversations} Each line of a timeline file is one conversation as the pipeline produced it
+(\cref{app:format}). The record keeps what is usually lost in synthetic data: which case the conversation
+illustrates, what the speakers were asked to do, and how the judge scored it. Each event has its kind (turn,
+continuation, backchannel, barge-in, aside or interjection), what it expects from the other side, the delays drawn
+for it, whether it was cut off, and what the recogniser heard. The words carry the times measured on the aligned TTS
+audio. Voices are named by their LibriSpeech speaker, so a conversation can be voiced again with the same speakers,
+or with others.
+
+\paragraph{Frames} The frame file is the exact training input. It holds the timelines and collisions exported in
+both roles with the ``only the past'' rule and the opener lines of \S\ref{sec:export}, tokenised for Qwen3. In the
+token arrays, $-1$ is \PAD and $-2$ is \EPAD on the model's channel, and $-1$ is the user pad on the input channel.
+The validation split is 209 records (2\%) from 88 scripts, chosen by a hash of the script id, so the records of a
+script (both roles, and any collision made from it) stay together; one script straddles the boundary.
+
+\paragraph{Data provenance} The base model and the TTS, recognition and alignment models are released under
+Apache~2.0. The scripts were written and judged by commercial LLMs, and the voices used for timing were cloned from
+LibriSpeech. All speakers are fictional. System prompts contain invented personal details such as names,
+towns and pets. The factual content was checked only by an LLM judge (\S\ref{sec:limitations}).

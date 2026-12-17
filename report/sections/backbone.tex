@@ -1,0 +1,104 @@
+\section{A backbone for full-duplex speech-to-speech}
+\label{sec:backbone}
+
+\model makes the timing decisions of a spoken conversation, and it reads and writes text. It is meant to be the
+\emph{conversational core} of an open-source full-duplex speech-to-speech model. Speech can be attached on either
+side without retraining what the model has learned about when to speak. Three design choices make this possible.
+\begin{itemize}
+  \item \textbf{A speech-rate clock.} One frame is 80\,ms, the frame rate of the Mimi codec modelled by
+  Moshi (12.5\,Hz,~\citep{defossez2024moshi}). A frame of model output can therefore sit next to a frame of audio
+  tokens without resampling.
+  \item \textbf{One input slot.} Everything the model knows about the other speaker enters through $U[x_t]$ in
+  \cref{eq:input}. Any front end that writes one vector per frame can take its place, from a streaming
+  recogniser's word pieces to a speech encoder's frames.
+  \item \textbf{Time-aligned text out.} Each output word sits on the frames where it is spoken, and \EPAD
+  announces it one frame early. This is the form of Moshi's ``inner monologue'', the text stream it predicts
+  before its audio tokens. The output can drive a streaming synthesiser directly, or serve as the text stream
+  of a speech decoder.
+\end{itemize}
+\S\ref{sec:cascade} and \S\ref{sec:native} describe two ways to attach speech (\cref{fig:backbone}); this report
+evaluates neither.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\sffamily\footnotesize,>={Latex[length=1.6mm]},
+  box/.style={draw=rule,line width=0.6pt,fill=white,rounded corners=2.5pt,align=center,
+    minimum width=2.3cm,minimum height=1.0cm,inner sep=2.5pt},
+  core/.style={box,draw=sA,fill=sA!9,line width=0.8pt},
+  new/.style={box,dashed,draw=ink!45},
+  io/.style={align=center,inner sep=1pt,minimum width=1.25cm},
+  ar/.style={->,line width=0.6pt,color=ink!70},
+  tag/.style={anchor=west,align=left,inner sep=0pt,font=\sffamily\footnotesize},
+  lab/.style={font=\sffamily\scriptsize,text=muted,align=center}]
+  \def\cx{0}\def\cf{2.75}\def\cd{6.35}\def\cb{9.95}\def\co{12.6}
+  \node[tag] at (-1.35,1.05) {\textbf{\textcolor{sA}{(a) Text}}\enspace\textcolor{muted}{the released model: timed text in, timed text out}};
+  \node[io] (i1) at (\cx,0) {\faIcon{file-alt}\\[1pt]timed text\\or a 2nd copy};
+  \node[core] (d1) at (\cd,0) {\textbf{\model}};
+  \node[io] (o1) at (\co,0) {\faIcon{file-alt}\\[1pt]words, \PAD,\\\EPAD};
+  \draw[ar] (i1) -- node[lab,above]{word pieces, as heard} (d1);
+  \draw[ar] (d1) -- node[lab,above]{one token per frame} (o1);
+  \draw[ar,dashed,color=muted] (o1.south) -- ++(0,-0.25) -| node[lab,pos=0.25,below]{self-play: each copy's output is the other's input} (i1.south);
+  \begin{scope}[yshift=-2.8cm]
+  \node[tag] at (-1.35,1.05) {\textbf{\textcolor{sA}{(b) Cascade}}\enspace\textcolor{muted}{streaming ASR and TTS around the unchanged model}};
+  \node[io] (i2) at (\cx,0) {\faMicrophone\\[1pt]speech};
+  \node[box] (f2) at (\cf,0) {streaming ASR\\[1pt]{\scriptsize words as they end}};
+  \node[core] (d2) at (\cd,0) {\textbf{\model}\\[1pt]{\scriptsize unchanged}};
+  \node[box] (b2) at (\cb,0) {streaming TTS\\[1pt]{\scriptsize starts on \EPAD}};
+  \node[io] (o2) at (\co,0) {\faVolumeUp\\[1pt]speech};
+  \draw[ar] (i2) -- (f2); \draw[ar] (f2) -- node[lab,above]{words} (d2);
+  \draw[ar] (d2) -- node[lab,above]{words} (b2); \draw[ar] (b2) -- (o2);
+  \end{scope}
+  \begin{scope}[yshift=-5.45cm]
+  \node[tag] at (-1.35,1.05) {\textbf{\textcolor{sA}{(c) Native}}\enspace\textcolor{muted}{speech frames in, text and audio tokens out}};
+  \node[io] (i3) at (\cx,0) {\faMicrophone\\[1pt]speech};
+  \node[new] (f3) at (\cf,0) {streaming speech\\encoder $\to U$};
+  \node[core] (d3) at (\cd,0) {\textbf{\model}\\[1pt]{\scriptsize + speech adapters}};
+  \node[new] (b3) at (\cb,0) {audio-token head\\[1pt]{\scriptsize text as inner}\\{\scriptsize monologue}};
+  \node[io] (o3) at (\co,0) {\faVolumeUp\\[1pt]speech};
+  \draw[ar] (i3) -- (f3); \draw[ar] (f3) -- node[lab,above]{frames} (d3);
+  \draw[ar] (d3) -- node[lab,above]{text + $\mathbf{h}_t$} (b3); \draw[ar] (b3) -- node[lab,above]{codec} (o3);
+  \end{scope}
+  \foreach \y in {-1.42,-3.95}{\draw[rule,line width=0.4pt] (-1.35,\y) -- (13.3,\y);}
+\end{tikzpicture}
+\caption{\textbf{From a text-level model to speech.} (a)~The released model talks to timed text or to a second copy of
+itself. (b)~A cascade puts a streaming recogniser in front and a streaming synthesiser behind, with the model
+unchanged. (c)~A native model feeds speech-encoder frames into the user slot $U$ and predicts audio tokens after the
+text token of each frame. Dashed boxes are components that must be trained.}
+\label{fig:backbone}
+\end{figure}
+
+\subsection{Cascade}
+\label{sec:cascade}
+The simplest speech system keeps \model unchanged and surrounds it with streaming components
+(\cref{fig:backbone}b). A streaming recogniser writes each word into the input channel when the word ends, one
+token per frame, which is exactly how the training data presents the other speaker. Each word the model writes goes
+to a streaming synthesiser as soon as it is complete, and \EPAD tells the synthesiser one frame ahead that speech is
+about to start. When the model stops for an interruption, the audio not yet played is dropped. The only real-time
+requirement is that recognition and one model step fit inside the 80\,ms frame. The model needs one forward pass
+of a 4B transformer per frame, with a key--value cache.
+
+A cascade keeps everything the model has learned about timing, but it hears only words. Recognition errors reach the model as text it has not seen in training, and the latency of the
+synthesiser adds to every reply.
+
+\subsection{Native speech}
+\label{sec:native}
+A cascade loses everything that is not words: prosody, hesitation sounds, the difference between a rising and a
+falling ``okay''. A native design keeps \model as the core and replaces both ends (\cref{fig:backbone}c).
+\begin{itemize}
+  \item \textbf{Speech in.} The frames of a streaming speech encoder are projected into $U$ in place of word
+  embeddings. Because the released timelines give the time of every word, the same conversations can be voiced
+  again, and the encoder path can be trained to make the model behave as it does on the equivalent text.
+  \item \textbf{Speech out.} The model's text tokens become the inner monologue of an audio decoder that
+  predicts codec tokens frame by frame, as in Moshi~\citep{defossez2024moshi}. The type head already decides
+  when audio should start, and \EPAD gives the decoder one frame of notice.
+\end{itemize}
+Training the core on text first has two benefits. The timing behaviour can be developed and measured in
+self-play, at the cost of text-only compute, before any audio is involved. And the base LLM's vocabulary head stays
+frozen and is used only on frames that carry a word, which is meant to preserve its knowledge and instruction
+following through every later stage.
+
+\begin{takeaway}[What the release enables]
+Two copies of the model can generate new timed conversations in self-play. The timelines can be voiced with any TTS to
+build two-channel audio for training speech models. And streaming recognition and synthesis on either side of the
+model give a full-duplex voice agent built from open weights.
+\end{takeaway}
